@@ -12,7 +12,7 @@
 |---|---|
 | USGS "gratis" | ✅ **Cierto.** Sin key, sin cuota; límite 20.000 eventos/consulta. Feeds GeoJSON actualizados cada minuto. Polling cada 60s es el uso recomendado. |
 | IGEPN "API gratis" | ❌ **No existe API pública.** Solo página HTML "Últimos Sismos". Integrarlo = scraping (frágil, puede romperse con cualquier rediseño). Es el hueco técnico más grande del plan. |
-| Claude API "único costo posible" | ⚠️ **Peor de lo admitido: no hay free-tier.** Solo ~$5 de prueba por única vez (~14 días). Cada demo y cada prueba en clase consume saldo. |
+| Claude API (ORION) | ✅ **Costo aceptado y presupuestado.** No hay free-tier: solo ~$5 de prueba por única vez (~14 días). Es el único gasto que el equipo contempla; las primeras iteraciones se harán con modelos de APIs gratuitas. |
 | Stable Diffusion "gratis" | ⚠️ **Engañoso.** El modelo es abierto, el cómputo no: generar en <10s exige GPU. HF Inference gratis hoy es ~$0.10/mes y sirve CPU; imagen/GPU se paga por segundo. Sin GPU propia o budget, no hay "imagen en 10 segundos". |
 | Firebase FCM "gratis hasta 1M/mes" | ✅ **Cierto y mejor:** FCM es gratis ilimitado (no existe ese tope de 1M). Ojo con lo que el plan no dice: Auth gratis hasta 50K usuarios, pero Firestore cobra por lectura — un spike de tráfico en un sismo real sí puede facturar. |
 | Tiles satelitales Esri (prototipo) | ⚠️ **Zona gris legal.** World Imagery exige licencia ArcGIS para varios usos; solo uso no-comercial con atribución está permitido. El crédito en el footer está (bien), pero para producción conviene Carto/OSM o cuenta developer de Esri. |
@@ -43,7 +43,7 @@
 
 ## 4. Recomendaciones (priorizadas)
 
-1. **ORION sobre Gemini Flash (free-tier real, ~1.500 req/día) con interfaz LLM abstraída** (`ChatProvider`), dejando Claude como opción pagada. Cero costo, mismo demo.
+1. **ORION sobre Claude API con interfaz LLM abstraída** (`ChatProvider`): el modelo es el único costo que el equipo contempla pagar. Primeras iteraciones con modelos de APIs gratuitas para validar prompts y flujo; la interfaz permite cambiar de proveedor sin reescribir.
 2. **Infografía MVP sin difusión:** componer la imagen en servidor con SVG/Canvas (mapa + datos) en <2s reales y gratis; Stable Diffusion queda como "fase premium".
 3. **Fuente IGEPN = scraper con contrato:** adapter `SismoSource` con USGS primario e IGEPN-scraper secundario + caché; si el HTML cambia, el sistema degrada a USGS en vez de caerse.
 4. **Recortar el claim a "la primera infografía universitaria en minutos"** y orientar la historia de medios a lo local (IGEPN + español + UCE), no a la velocidad imposible.
