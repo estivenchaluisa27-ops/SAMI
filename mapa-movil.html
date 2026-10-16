@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>SAMI - Mapa 3D (móvil y escritorio)</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet">
+
+    <style>
+        :root {
+            --fondo: #050a14;
+            --panel: rgba(8, 15, 30, 0.88);
+            --borde: rgba(140, 170, 220, 0.2);
+            --texto: #e8eefb;
+            --texto-suave: #8fa0c0;
+            --rojo: #ff4136;
+            --naranja: #ff9f1c;
+            --verde: #2ecc71;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--fondo);
+            color: var(--texto);
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        }
+
+        #globo {
+            position: fixed;
+            inset: 0;
+        }
+
+        .maplibregl-canvas {
+            cursor: grab;
+        }
+
+        .maplibregl-canvas:active {
+            cursor: grabbing;
+        }
+
+        .maplibregl-ctrl-group {
+            background: var(--panel) !important;
+            border: 1px solid var(--borde) !important;
+            border-radius: 10px !important;
+            overflow: hidden;
+            box-shadow: none !important;
+        }
+
+        .maplibregl-ctrl-group button+button {
+            border-top: 1px solid var(--borde) !important;
+        }
+
+        .maplibregl-ctrl button .maplibregl-ctrl-icon {
+            filter: invert(1);
+        }
+
+        .maplibregl-ctrl button:hover {
+            background-color: rgba(255, 255, 255, 0.08) !important;
+        }
+
+        #panel {
+            position: fixed;
+            top: max(16px, env(safe-area-inset-top));
+            left: 16px;
+            width: min(320px, calc(100vw - 32px));
+            padding: 16px 18px;
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--borde);
+            border-radius: 14px;
+            z-index: 5;
+        }
+
+        #panel h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+
+        #panel .subtitulo {
+            margin-top: 2px;
+            font-size: 0.8rem;
+            color: var(--texto-suave);
+        }
+
+        .leyenda {
+            margin-top: 14px;
+            display: grid;
+            gap: 8px;
+        }
+
+        .leyenda-fila {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.85rem;
+        }
+
+        .punto {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            flex: none;
+        }
+
+        .punto.rojo {
+            background: var(--rojo);
+            box-shadow: 0 0 10px var(--rojo);
+        }
+
+        .punto.naranja {
+            background: var(--naranja);
+        }
+
+        .punto.verde {
+            background: var(--verde);
+        }
+
+        .leyenda-fila .nombre {
+            flex: 1;
+        }
+
+        .leyenda-fila .cantidad {
+            font-variant-numeric: tabular-nums;
+            font-weight: 700;
+        }
+
+        #estado {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--borde);
+            font-size: 0.75rem;
+            color: var(--texto-suave);
+            line-height: 1.4;
+        }
+
+        #ayuda {
+            margin-top: 8px;
+            font-size: 0.72rem;
+            color: var(--texto-suave);
+            line-height: 1.4;
+        }
+
+        #detalle {
+            position: fixed;
+            right: 16px;
+            bottom: max(40px, env(safe-area-inset-bottom));
+            width: min(340px, calc(100vw - 32px));
+            padding: 18px;
+            background: var(--panel);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--borde);
+            border-radius: 14px;
+            z-index: 10;
+            display: none;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+        }
+
+        #detalle.visible {
+            display: block;
+        }
+
+        #detalle .cerrar {
+            position: absolute;
+            top: 8px;
+            right: 10px;
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: transparent;
+            color: var(--texto-suave);
+            font-size: 1.4rem;
+            cursor: pointer;
+            border-radius: 8px;
+        }
+
+        #detalle .cerrar:hover {
+            color: var(--texto);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        #detalle .magnitud {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+
+        #detalle .magnitud strong {
+            font-size: 2.6rem;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #detalle .magnitud span {
+            color: var(--texto-suave);
+            font-size: 0.85rem;
+        }
+
+        #detalle .lugar {
+            margin-top: 8px;
+            font-size: 1rem;
+            line-height: 1.35;
+            padding-right: 24px;
+        }
+
+        #detalle dl {
+            margin-top: 14px;
+            display: grid;
+            grid-template-columns: auto 1fr;
+            gap: 6px 14px;
+            font-size: 0.88rem;
+        }
+
+        #detalle dt {
+            color: var(--texto-suave);
+        }
+
+        #detalle dd {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #detalle .riesgo {
+            font-weight: 700;
+        }
+
+        #detalle .riesgo.alto {
+            color: var(--rojo);
+        }
+
+        #detalle .riesgo.medio {
+            color: var(--naranja);
+        }
+
+        #detalle .riesgo.bajo {
+            color: var(--verde);
+        }
+
+        #detalle .nota {
+            margin-top: 12px;
+            font-size: 0.72rem;
+            color: var(--texto-suave);
+            line-height: 1.4;
+            border-top: 1px solid var(--borde);
+            padding-top: 8px;
+        }
+
+        #aviso {
+            position: fixed;
+            left: 50%;
+            bottom: max(10px, env(safe-area-inset-bottom));
+            transform: translateX(-50%);
+            font-size: 0.7rem;
+            color: var(--texto-suave);
+            background: rgba(5, 10, 20, 0.7);
+            padding: 4px 12px;
+            border-radius: 20px;
+            z-index: 4;
+            white-space: nowrap;
+        }
+
+        #toast {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 0.75rem;
+            color: var(--texto);
+            background: rgba(20, 40, 70, 0.95);
+            border: 1px solid var(--borde);
+            padding: 6px 14px;
+            border-radius: 20px;
+            z-index: 19;
+            display: none;
+            white-space: nowrap;
+        }
+
+        #credito {
+            position: fixed;
+            left: 12px;
+            bottom: 6px;
+            font-size: 10px;
+            color: var(--texto-suave);
+            z-index: 4;
+            max-width: 70vw;
+        }
+
+        #error-js {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: min(680px, calc(100vw - 32px));
+            background: rgba(120, 20, 20, 0.93);
+            color: #fff0f0;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            z-index: 20;
+            display: none;
+            border: 1px solid rgba(255, 120, 120, 0.5);
+            line-height: 1.4;
+        }
+
+        /* Elementos nuevos: en escritorio no cambian nada */
+        :root {
+            --alto-hoja: 0px;
+        }
+
+        #panel .cabecera {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #panel .mini {
+            display: none;
+        }
+
+        #btn-panel {
+            display: none;
+        }
+
+        #detalle .fila-sup {
+            display: block;
+        }
+
+        /* ===== TELÉFONO: el mapa manda, la información ocupa poco ===== */
+        @media (max-width: 700px), (max-height: 520px) {
+            #aviso {
+                display: none;
+            }
+
+            /* Los botones +/- sobran: se acerca con dos dedos */
+            .maplibregl-ctrl-top-right {
+                display: none;
+            }
+
+            /* Panel: una sola barra con los contadores. Al tocarla se despliega. */
+            #panel {
+                top: max(8px, env(safe-area-inset-top));
+                left: 8px;
+                right: 8px;
+                width: auto;
+                padding: 8px 12px;
+                border-radius: 14px;
+            }
+
+            #panel .cabecera {
+                cursor: pointer;
+            }
+
+            #panel h1 {
+                font-size: 1.1rem;
+            }
+
+            #panel .mini {
+                display: flex;
+                gap: 12px;
+                margin-left: auto;
+                font-size: 0.9rem;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+
+            #panel .mini span {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+            }
+
+            #panel .mini .punto {
+                width: 10px;
+                height: 10px;
+            }
+
+            #btn-panel {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 40px;
+                height: 40px;
+                margin: -4px -6px -4px 0;
+                border: none;
+                background: transparent;
+                color: var(--texto-suave);
+                font-size: 1.1rem;
+                border-radius: 10px;
+                cursor: pointer;
+            }
+
+            #btn-panel:focus-visible {
+                outline: 2px solid var(--texto);
+            }
+
+            #panel-detalle {
+                display: none;
+                max-height: 52vh;
+                overflow-y: auto;
+                margin-top: 8px;
+            }
+
+            #panel.abierto #panel-detalle {
+                display: block;
+            }
+
+            #panel.abierto #btn-panel {
+                transform: rotate(180deg);
+            }
+
+            /* Tarjeta del sismo: hoja compacta abajo */
+            #detalle {
+                left: 8px;
+                right: 8px;
+                width: auto;
+                bottom: max(8px, env(safe-area-inset-bottom));
+                padding: 10px 14px 12px;
+                max-height: 42vh;
+                overflow-y: auto;
+                border-radius: 16px;
+            }
+
+            #detalle .fila-sup {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                padding-right: 44px;
+            }
+
+            #detalle .magnitud strong {
+                font-size: 2.1rem;
+            }
+
+            #detalle .magnitud span {
+                font-size: 0.75rem;
+            }
+
+            #detalle .lugar {
+                margin-top: 0;
+                padding-right: 0;
+                font-size: 0.92rem;
+            }
+
+            #detalle dl {
+                margin-top: 8px;
+                gap: 4px 12px;
+                font-size: 0.85rem;
+            }
+
+            #detalle .nota {
+                margin-top: 8px;
+                padding-top: 6px;
+                font-size: 0.68rem;
+            }
+
+            #detalle .cerrar {
+                top: 4px;
+                right: 4px;
+                width: 44px;
+                height: 44px;
+            }
+
+            /* El crédito se sube para no quedar tapado por la hoja */
+            #credito {
+                bottom: calc(max(6px, env(safe-area-inset-bottom)) + var(--alto-hoja));
+                font-size: 9px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div id="globo"></div>
+
+    <section id="panel" aria-label="Resumen de sismos">
+        <div class="cabecera">
+            <h1>SAMI</h1>
+            <div class="mini" aria-label="Sismos recientes">
+                <span><i class="punto rojo"></i><b id="mini-rojo">0</b></span>
+                <span><i class="punto naranja"></i><b id="mini-naranja">0</b></span>
+                <span><i class="punto verde"></i><b id="mini-verde">0</b></span>
+            </div>
+            <button id="btn-panel" aria-expanded="false" aria-label="Mostrar u ocultar información">&#9662;</button>
+        </div>
+        <div id="panel-detalle">
+        <p class="subtitulo">Sistema de Alerta y Monitoreo Inteligente</p>
+
+        <div class="leyenda">
+            <div class="leyenda-fila">
+                <span class="punto rojo"></span>
+                <span class="nombre">Ahora (última hora)</span>
+                <span class="cantidad" id="cuenta-rojo">0</span>
+            </div>
+            <div class="leyenda-fila">
+                <span class="punto naranja"></span>
+                <span class="nombre">Últimas 24 horas</span>
+                <span class="cantidad" id="cuenta-naranja">0</span>
+            </div>
+            <div class="leyenda-fila">
+                <span class="punto verde"></span>
+                <span class="nombre">Pasados (última semana)</span>
+                <span class="cantidad" id="cuenta-verde">0</span>
+            </div>
+        </div>
+
+        <p id="estado">Iniciando motor 3D...</p>
+        <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
+            color para ver la información del sismo. Cuanto más grande el punto, mayor la magnitud.</p>
+        </div>
+    </section>
+
+    <aside id="detalle" aria-live="polite">
+        <button class="cerrar" id="btn-cerrar" aria-label="Cerrar detalle">&times;</button>
+        <div class="fila-sup">
+            <div class="magnitud"><strong id="d-mag">-</strong><span>magnitud</span></div>
+            <p class="lugar" id="d-lugar">-</p>
+        </div>
+        <dl>
+            <dt>Profundidad</dt>
+            <dd id="d-prof">-</dd>
+            <dt>Hora (Ecuador)</dt>
+            <dd id="d-hora">-</dd>
+            <dt>Hace</dt>
+            <dd id="d-hace">-</dd>
+            <dt>Riesgo de réplicas</dt>
+            <dd><span class="riesgo" id="d-riesgo">-</span></dd>
+        </dl>
+        <p class="nota">Dato preliminar de USGS. El riesgo de réplicas es una estimación orientativa según magnitud y
+            tiempo transcurrido. Para información oficial en Ecuador consulta al IGEPN.</p>
+    </aside>
+
+    <div id="aviso">Datos preliminares de USGS. Información oficial en Ecuador: IGEPN.</div>
+    <div id="toast"></div>
+    <div id="credito">Imágenes y fronteras © Esri, Maxar, Earthstar Geographics · Sismos: USGS</div>
+    <div id="error-js"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
+
+    <script>
+        function mostrarError(msg) {
+            const el = document.getElementById("error-js");
+            el.textContent = msg;
+            el.style.display = "block";
+        }
+
+        function toast(msg) {
+            const t = document.getElementById("toast");
+            t.textContent = msg;
+            t.style.display = "block";
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => { t.style.display = "none"; }, 3500);
+        }
+
+        // ============================================================
+        // CONFIGURACIÓN (puedes ajustar estos valores)
+        // ============================================================
+        const URL_USGS = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_week.geojson";
+        const REFRESCO_MS = 60 * 1000;
+        const UNA_HORA = 60 * 60 * 1000;
+        const UN_DIA = 24 * UNA_HORA;
+        const ZOOM_MAXIMO = 17;          // zoom máximo del satélite
+        const ZOOM_MAX_NOMBRES = 13;     // si a mucho zoom ves los nombres borrosos, súbelo a 15; si desaparecen, bájalo
+        const VELOCIDAD_GIRO = 3;        // grados por segundo que gira la Tierra
+        const ZOOM_PARAR_GIRO = 4;       // al acercarte más que esto, el giro automático se pausa
+
+        const COLOR = { rojo: "#ff4136", naranja: "#ff9f1c", verde: "#2ecc71" };
+        const vacioFC = () => ({ type: "FeatureCollection", features: [] });
+
+        function clasificar(tiempoMs) {
+            const edad = Date.now() - tiempoMs;
+            if (edad <= UNA_HORA) return "rojo";
+            if (edad <= UN_DIA) return "naranja";
+            return "verde";
+        }
+
+        function riesgoReplicas(magnitud, tiempoMs) {
+            const horas = (Date.now() - tiempoMs) / UNA_HORA;
+            if (magnitud >= 6 && horas <= 72) return "alto";
+            if (magnitud >= 5 && horas <= 48) return "medio";
+            if (magnitud >= 6) return "medio";
+            return "bajo";
+        }
+
+        function textoHace(tiempoMs) {
+            const min = Math.floor((Date.now() - tiempoMs) / 60000);
+            if (min < 1) return "menos de 1 min";
+            if (min < 60) return min + " min";
+            const horas = Math.floor(min / 60);
+            if (horas < 24) return horas + " h " + (min % 60) + " min";
+            const dias = Math.floor(horas / 24);
+            return dias + (dias === 1 ? " día" : " días");
+        }
+
+        function formatoHora(tiempoMs) {
+            return new Date(tiempoMs).toLocaleString("es-EC", {
+                timeZone: "America/Guayaquil",
+                day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit"
+            });
+        }
+
+        // ============================================================
+        // TAMAÑO DE LOS PUNTOS: depende del zoom Y de la magnitud
+        // m = multiplicador (el halo es más grande), extra = píxeles que se suman
+        // ============================================================
+        function expRadio(m, extra) {
+            const r = (a, b, c) => [
+                "interpolate", ["linear"], ["get", "mag"],
+                0, a * m + extra,
+                4, b * m + extra,
+                7, c * m + extra
+            ];
+            return [
+                "interpolate", ["linear"], ["zoom"],
+                0, r(2, 3.5, 7),
+                6, r(4, 6.5, 12),
+                12, r(8, 12, 22),
+                16, r(12, 20, 34)
+            ];
+        }
+
+        // Orden de dibujo: primero los recientes (rojo > naranja > verde) y dentro de cada color, el más fuerte arriba
+        const ORDEN_CAPA = [
+            "+",
+            ["match", ["get", "clase"], "rojo", 20, "naranja", 10, 0],
+            ["get", "mag"]
+        ];
+
+        const COLOR_POR_CLASE = ["match", ["get", "clase"], "rojo", COLOR.rojo, "naranja", COLOR.naranja, COLOR.verde];
+
+        const ESTILO = {
+            version: 8,
+            projection: { type: "globe" },
+            sky: {
+                "sky-color": "#0b1e3a",
+                "horizon-color": "#2a5a9c",
+                "fog-color": "#0b1e3a",
+                "sky-horizon-blend": 0.6
+            },
+            sources: {
+                sat: {
+                    type: "raster",
+                    tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+                    tileSize: 256,
+                    maxzoom: ZOOM_MAXIMO
+                },
+                ref: {
+                    type: "raster",
+                    tiles: ["https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"],
+                    tileSize: 256,
+                    maxzoom: ZOOM_MAX_NOMBRES
+                },
+                sismos: { type: "geojson", data: vacioFC() },
+                sel: { type: "geojson", data: vacioFC() }
+            },
+            layers: [
+                { id: "fondo", type: "background", paint: { "background-color": "#02060f" } },
+                { id: "sat", type: "raster", source: "sat", paint: { "raster-fade-duration": 150 } },
+                { id: "ref", type: "raster", source: "ref", paint: { "raster-fade-duration": 150, "raster-opacity": 0.95 } },
+                {
+                    id: "sismos-halo", type: "circle", source: "sismos",
+                    layout: { "circle-sort-key": ORDEN_CAPA },
+                    paint: {
+                        "circle-color": COLOR_POR_CLASE,
+                        "circle-opacity": 0.25,
+                        "circle-blur": 1.0,
+                        "circle-radius": expRadio(2.2, 0)
+                    }
+                },
+                {
+                    id: "sismos-punto", type: "circle", source: "sismos",
+                    layout: { "circle-sort-key": ORDEN_CAPA },
+                    paint: {
+                        "circle-color": COLOR_POR_CLASE,
+                        "circle-radius": expRadio(1, 0),
+                        "circle-stroke-color": "#ffffff",
+                        "circle-stroke-width": 1.5,
+                        "circle-stroke-opacity": 0.9
+                    }
+                },
+                {
+                    id: "sel-anillo", type: "circle", source: "sel",
+                    paint: {
+                        "circle-color": "transparent",
+                        "circle-radius": expRadio(1, 8),
+                        "circle-stroke-color": "#ffffff",
+                        "circle-stroke-width": 2.5
+                    }
+                }
+            ]
+        };
+
+        // ============================================================
+        // INICIO SEGURO: si el motor 3D falla, se muestra el error y no se rompe nada más
+        // ============================================================
+        try {
+            const mapa = new maplibregl.Map({
+                container: "globo",
+                style: ESTILO,
+                center: [-78.5, -1.5],
+                zoom: window.matchMedia("(max-width: 700px)").matches ? 1.1 : 1.4,
+                minZoom: 0.8,
+                maxZoom: ZOOM_MAXIMO,
+                attributionControl: false
+            });
+            iniciar(mapa);
+        } catch (e) {
+            console.error(e);
+            mostrarError("Error al iniciar motor 3D: " + e.message);
+        }
+
+        function iniciar(mapa) {
+            mapa.touchZoomRotate.enableRotation();
+            mapa.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+
+            // Errores del mapa (estilo, teselas): se registran en la consola (F12)
+            mapa.on("error", ev => console.warn("Aviso del mapa:", ev && ev.error ? ev.error.message : ev));
+
+            let sismos = [];
+            let seleccionado = null;
+            let girando = true;
+
+            // Detección de teléfono / pantalla táctil
+            const esMovil = () => window.matchMedia("(max-width: 700px), (max-height: 520px)").matches;
+            const esTactil = () => window.matchMedia("(pointer: coarse)").matches;
+            const panel = document.getElementById("panel");
+            const hoja = document.getElementById("detalle");
+
+            // Márgenes del mapa: el sismo elegido queda centrado en la parte VISIBLE (no bajo el panel ni la hoja)
+            function margenesMapa() {
+                if (!esMovil()) return { top: 0, bottom: 0, left: 0, right: 0 };
+                return {
+                    top: panel.offsetHeight + 16,
+                    bottom: hoja.classList.contains("visible") ? hoja.offsetHeight + 16 : 0,
+                    left: 0,
+                    right: 0
+                };
+            }
+
+            // Tocar la barra superior despliega o pliega el panel (solo en teléfono)
+            document.querySelector("#panel .cabecera").addEventListener("click", () => {
+                if (!esMovil()) return;
+                const abierto = panel.classList.toggle("abierto");
+                document.getElementById("btn-panel").setAttribute("aria-expanded", String(abierto));
+                if (abierto && hoja.classList.contains("visible")) cerrarTarjeta();
+            });
+
+            function detenerGiro() { girando = false; }
+            function fuenteLista(id) { return mapa.getSource ? mapa.getSource(id) : null; }
+
+            // ============================================================
+            // CLIC CON ÁREA DE TOLERANCIA: elige el sismo más cercano al clic
+            // ============================================================
+            function masCercano(fs, punto) {
+                let mejor = fs[0], mejorDist = Infinity;
+                for (const f of fs) {
+                    const p = mapa.project(f.geometry.coordinates);
+                    const d = Math.hypot(p.x - punto.x, p.y - punto.y);
+                    if (d < mejorDist) { mejorDist = d; mejor = f; }
+                }
+                return mejor;
+            }
+
+            function alClic(e) {
+                detenerGiro();
+                const tol = esTactil() ? 22 : 12;   // el dedo es menos preciso que el mouse
+                const bbox = [
+                    [e.point.x - tol, e.point.y - tol],
+                    [e.point.x + tol, e.point.y + tol]
+                ];
+                const fs = mapa.queryRenderedFeatures(bbox, { layers: ["sismos-punto"] });
+
+                if (fs.length > 0) {
+                    seleccionar(masCercano(fs, e.point));
+                } else {
+                    if (seleccionado) cerrarTarjeta();
+                    if (esMovil()) panel.classList.remove("abierto");
+                }
+            }
+
+            function alMover(e) {
+                const fs = mapa.queryRenderedFeatures([
+                    [e.point.x - 8, e.point.y - 8],
+                    [e.point.x + 8, e.point.y + 8]
+                ], { layers: ["sismos-punto"] });
+                mapa.getCanvas().style.cursor = fs.length ? "pointer" : "";
+            }
+
+            function seleccionar(f) {
+                const p = f.properties;
+                seleccionado = {
+                    id: p.id, mag: p.mag, lugar: p.lugar,
+                    profundidad: p.profundidad, tiempo: p.tiempo, clase: p.clase,
+                    lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1]
+                };
+
+                const sel = fuenteLista("sel");
+                if (sel) sel.setData({ type: "FeatureCollection", features: [f] });
+
+                document.getElementById("d-mag").textContent = Number(seleccionado.mag).toFixed(1);
+                document.getElementById("d-lugar").textContent = seleccionado.lugar;
+                document.getElementById("d-prof").textContent = Number(seleccionado.profundidad).toFixed(1) + " km";
+                document.getElementById("d-hora").textContent = formatoHora(seleccionado.tiempo);
+                document.getElementById("d-hace").textContent = textoHace(seleccionado.tiempo);
+
+                const riesgo = riesgoReplicas(seleccionado.mag, seleccionado.tiempo);
+                const elRiesgo = document.getElementById("d-riesgo");
+                elRiesgo.textContent = riesgo.charAt(0).toUpperCase() + riesgo.slice(1);
+                elRiesgo.className = "riesgo " + riesgo;
+
+                if (esMovil()) panel.classList.remove("abierto");
+                hoja.classList.add("visible");
+                document.documentElement.style.setProperty("--alto-hoja", (esMovil() ? hoja.offsetHeight : 0) + "px");
+                mapa.easeTo({
+                    center: [seleccionado.lng, seleccionado.lat],
+                    zoom: Math.max(mapa.getZoom(), 4.5),
+                    padding: margenesMapa(),
+                    duration: 800
+                });
+            }
+
+            function cerrarTarjeta() {
+                hoja.classList.remove("visible");
+                document.documentElement.style.setProperty("--alto-hoja", "0px");
+                if (esMovil()) mapa.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400 });
+                seleccionado = null;
+                const sel = fuenteLista("sel");
+                if (sel) sel.setData(vacioFC());
+            }
+
+            document.getElementById("btn-cerrar").addEventListener("click", cerrarTarjeta);
+
+            // ============================================================
+            // CARGA DE SISMOS REALES (USGS)
+            // ============================================================
+            async function cargarSismos() {
+                const estado = document.getElementById("estado");
+                try {
+                    const respuesta = await fetch(URL_USGS);
+                    if (!respuesta.ok) throw new Error("USGS respondió " + respuesta.status);
+                    const datos = await respuesta.json();
+
+                    sismos = datos.features
+                        .filter(f => f.properties.mag !== null && f.geometry && f.geometry.coordinates)
+                        .map(f => ({
+                            id: f.id,
+                            lat: f.geometry.coordinates[1],
+                            lng: f.geometry.coordinates[0],
+                            profundidad: f.geometry.coordinates[2],
+                            mag: f.properties.mag,
+                            lugar: f.properties.place || "Ubicación no disponible",
+                            tiempo: f.properties.time,
+                            clase: clasificar(f.properties.time)
+                        }));
+
+                    const cuenta = { rojo: 0, naranja: 0, verde: 0 };
+                    sismos.forEach(s => cuenta[s.clase]++);
+                    document.getElementById("cuenta-rojo").textContent = cuenta.rojo;
+                    document.getElementById("cuenta-naranja").textContent = cuenta.naranja;
+                    document.getElementById("cuenta-verde").textContent = cuenta.verde;
+                    document.getElementById("mini-rojo").textContent = cuenta.rojo;
+                    document.getElementById("mini-naranja").textContent = cuenta.naranja;
+                    document.getElementById("mini-verde").textContent = cuenta.verde;
+
+                    const hora = new Date().toLocaleTimeString("es-EC", { timeZone: "America/Guayaquil" });
+                    estado.textContent = sismos.length + " sismos cargados. Actualizado a las " + hora + ".";
+
+                    const fuente = fuenteLista("sismos");
+                    if (fuente) {
+                        fuente.setData({
+                            type: "FeatureCollection",
+                            features: sismos.map(s => ({
+                                type: "Feature",
+                                geometry: { type: "Point", coordinates: [s.lng, s.lat] },
+                                properties: { id: s.id, mag: s.mag, clase: s.clase, lugar: s.lugar, profundidad: s.profundidad, tiempo: s.tiempo }
+                            }))
+                        });
+                    }
+                } catch (error) {
+                    console.error(error);
+                    estado.textContent = "Error al actualizar sismos. Se reintentará automáticamente.";
+                }
+            }
+
+            mapa.on("load", () => {
+                document.getElementById("estado").textContent = "Motor listo. Cargando sismos...";
+
+                // Giro automático de la Tierra (cambia la longitud del centro, como un planeta real).
+                // Se pausa si el usuario toca el mapa o si te acercas mucho.
+                let ultimo = performance.now();
+                (function bucle(ahora) {
+                    requestAnimationFrame(bucle);
+                    const dt = Math.min(0.1, (ahora - ultimo) / 1000);
+                    ultimo = ahora;
+                    if (girando && mapa.getZoom() < ZOOM_PARAR_GIRO) {
+                        const c = mapa.getCenter();
+                        let lng = c.lng - VELOCIDAD_GIRO * dt;
+                        if (lng < -180) lng += 360;
+                        mapa.setCenter([lng, c.lat]);
+                    }
+                })(performance.now());
+
+                mapa.on("mousedown", detenerGiro);
+                mapa.on("touchstart", detenerGiro);
+                mapa.on("wheel", detenerGiro);
+
+                mapa.on("click", alClic);
+                mapa.on("mousemove", alMover);
+
+                cargarSismos();
+                setInterval(cargarSismos, REFRESCO_MS);
+            });
+        }
+    </script>
+</body>
+
+</html>
