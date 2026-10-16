@@ -1,0 +1,23 @@
+# Deps / build
+node_modules/
+dist/
+.next/
+*.log
+
+# Secrets / entorno
+.env
+.env.local
+*.pem
+*.key
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Estado local de agentes (no subir)
+.opencode/goals/state.json.lock
+.opencode/goals/state.json.sessions/
+.opencode/goals/*.lock
