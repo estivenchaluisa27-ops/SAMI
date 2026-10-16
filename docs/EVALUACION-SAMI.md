@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-10-15 · **Revisión:** estudio competitivo + UI/UX (revisión 2)
 - **Fuentes:** `Plan/SAMI_Plan_Maestro.pdf` (9 páginas) y `Plan/mapa-mejorado.html` (prototipo funcional).
-- **Método:** cada afirmación "gratis" se verificó contra fuentes primarias (docs oficiales, pricing vigente, sitio en vivo). Los proyectos similares se inspeccionaron vía GitHub API el 2026-10-15: metadatos, **licencia archivo por archivo**, estructura, archivos clave (README/DESIGN/CSS/componentes) y UI real (paletas y tipografía desde el código fuente). Rendimiento y arquitectura de los competidores cerrados se tomaron de sus papers y sitios oficiales.
+- **Método:** cada afirmación "gratis" se verificó contra fuentes primarias (docs oficiales, pricing vigente, sitio en vivo). Los proyectos similares se inspeccionaron vía GitHub API el 2026-10-15 y **re-verificados con el MCP de GitHub el 2026-10-16** (licencias leídas textualmente: MIT QGM/QuakesPH, Apache-2.0 ALERTIX, AGPL-3.0 EarthNet; sin licencia quakeguard/seismic-live; citas de DESIGN.md/README confirmadas verbatim). UI viva verificada con el **MCP de Playwright** el 2026-10-16 (QuakesPH, mapa IGEPN, sismo.app/science).
 
 **Qué propone SAMI:** plataforma web sísmica (mapa 3D, asistente ORION con voz, infografía IA, localización familiar + SOS, emergencias, noticias) con 6 microservicios Spring Boot, equipo 3–4, 8 semanas. Base real: prototipo del mapa funcionando (MapLibre + USGS) y experiencia previa ganadora con ese stack. Eso es lo más sólido del plan.
 
@@ -13,7 +13,7 @@
 | Reclamo del plan | Veredicto |
 |---|---|
 | USGS "gratis" | ✅ **Cierto.** Sin key, sin cuota; límite 20.000 eventos/consulta. Feeds GeoJSON actualizados cada minuto. Polling cada 60s es el uso recomendado. |
-| IGEPN "API gratis" | ❌ **No existe API pública.** Solo página HTML "Últimos Sismos". Integrarlo = scraping (frágil, puede romperse con cualquier rediseño). Es el hueco técnico más grande del plan. |
+| IGEPN "API gratis" | ❌ **No existe API pública documentada.** Pero la verificación con Playwright (2026-10-16) encontró algo mejor que scraping HTML: su mapa Esri carga un CSV plano (`portal/eventos/www/events.csv`, ArcGIS JS 4.29 + CSVLayer) con `latitude,longitude,mag,depth,time,status,id,place` y datos frescos (último al 14-oct-2026). Es indocumentado (puede cambiar sin aviso), pero es un target de ingesta mucho más robusto que el HTML. Ver recomendación 3. |
 | Claude API (ORION) | ✅ **Costo aceptado y presupuestado.** No hay free-tier: solo ~$5 de prueba por única vez (~14 días). Es el único gasto que el equipo contempla; las primeras iteraciones se harán con modelos de APIs gratuitas. |
 | Stable Diffusion "gratis" | ⚠️ **Engañoso.** El modelo es abierto, el cómputo no: generar en <10s exige GPU. HF Inference gratis hoy es ~$0.10/mes y sirve CPU; imagen/GPU se paga por segundo. Sin GPU propia o budget, no hay "imagen en 10 segundos". |
 | Firebase FCM "gratis hasta 1M/mes" | ✅ **Cierto y mejor:** FCM es gratis ilimitado (no existe ese tope de 1M). Ojo: Auth gratis hasta 50K usuarios, pero Firestore cobra por lectura — un spike de tráfico en un sismo real sí puede facturar. |
@@ -59,7 +59,7 @@
 
 - **EarthNet es lectura obligatoria del equipo** (aunque no se copie): es el open-source más cercano a SAMI y su `DESIGN.md` documenta: la **"verdad física rectora"** (los segundos de aviso tienen techo físico P-S, no tecnológico); presupuesto de latencia medido (**<1–2 s** pick→alerta, "nada en el camino crítico espera a la base de datos"); Android-first porque iOS no sostiene sockets en background (y FCM/APNs no bastan para <2 s); consenso por asociación de fases (N estaciones deben acordar un hipocentro) para matar falsos positivos; **"nada de ML en el camino de alerta"** (determinismo primero). Ya ingesta **284 estaciones públicas de 16 redes, incluyendo Ecuador**.
 - **ALERTIX-AI enseña** una arquitectura real multi-amenaza con **cero APIs de pago**: ingesta async → Redis Streams → PostGIS; y usa **Omori-Utsu** (modelo publicado) para réplicas — exactamente lo que le falta a la fórmula inventada de SAMI. Su LLM va "con guardas" y solo explica, nunca decide.
-- **QuakeGuard enseña growth:** PWA + push + **SEO estructurado** (JSON-LD de dataset/FAQ/noticias) apuntando a la pregunta que todos googlean ("¿acaba de temblar?" — en turco). **QuakesPH enseña** una PWA vanilla completa (offline, instalable, tema claro/oscuro, accesible, refresh 60 s, distancia al sismo más cercano) con licencia MIT.
+- **QuakeGuard enseña growth:** PWA + push + **SEO estructurado** (JSON-LD de dataset/FAQ/noticias) apuntando a la pregunta que todos googlean ("¿acaba de temblar?" — en turco). **QuakesPH enseña** una PWA vanilla completa (offline, instalable, tema claro/oscuro, accesible, refresh 60 s, distancia al sismo más cercano) con licencia MIT — verificada en vivo con Playwright (2026-10-16): `manifest.json` servido, `theme-color #2c3e50`, fondo claro `#f5f6f7`, system-ui; mapa con **Leaflet** (no MapLibre).
 - **Infraestructura de referencia (no reinventar):** SeisComP (lo usa el propio IGEPN), OpenQuake (GEM), Earthworm (USGS). SAMI no necesita nada de esto para el MVP; sí saber que existen.
 
 ### 2.3 Lecciones transversales (lo que SAMI debe heredar)
@@ -85,7 +85,7 @@
 |---|---|---|
 | App "Sismos Ecuador" (IGEPN, 2016) | Mapa con ubicación, **color por magnitud** (verde <4; naranja 4–5,4; rojo >5,5), reportar, compartir, filtrar, noticias | UX de 2016; sin web moderna, sin IA |
 | Canal Telegram `@SismosIGEPN` (2019) | Difusión de reportes | Solo difusión, sin interacción |
-| Web "Mapa Últimos Sismos" + portal de informes | Vista oficial preliminar y revisada | Sin interacción moderna |
+| Web "Mapa Últimos Sismos" + portal de informes | Vista oficial preliminar y revisada; el mapa corre sobre **ArcGIS JS 4.29 + CSVLayer** alimentado por un CSV plano (`portal/eventos/www/events.csv`: lat/lon/mag/profundidad/hora/status/id/lugar, verificado descargable el 2026-10-16) | Sin interacción moderna; CSV indocumentado (usar con contrato + fallback USGS) |
 | Google Android Earthquake Alerts | Activo en Ecuador | Falso positivo feb-2025 (Malvinas) |
 | EcuAlerta (SGR / ECU 911) | Multi-amenaza institucional | No es sismología fina; registro por SMS/teléfono |
 | Red oficial: RENSIG, Centro TERRAS 24/7, SeisComP | Reportes preliminares ~3 min; revisados ~5–13 min | — |
@@ -163,7 +163,7 @@ Globo fullscreen con satélite + capa de nombres; panel de resumen con leyenda y
 
 1. **ORION sobre Claude API con interfaz LLM abstraída** (`ChatProvider`): el modelo es el único costo que el equipo contempla pagar. Primeras iteraciones con modelos de APIs gratuitas para validar prompts y flujo; la interfaz permite cambiar de proveedor sin reescribir. El LLM fuera del camino crítico (patrón ALERTIX/EarthNet).
 2. **Infografía MVP sin difusión:** componer la imagen en servidor con SVG/Canvas (mapa + datos + marca) en <2 s reales y gratis; Stable Diffusion queda como "fase premium".
-3. **Fuente IGEPN = scraper con contrato:** adapter `SismoSource` con USGS primario e IGEPN-scraper secundario + caché; si el HTML cambia, el sistema degrada a USGS en vez de caerse.
+3. **Fuente IGEPN = poll del CSV con contrato:** adapter `SismoSource` con el CSV del IGEPN como primario para Ecuador (`portal/eventos/www/events.csv`: lat/lon/mag/profundidad/hora/`status`/id/lugar; publicar solo `status` = confirmed/reviewed) y USGS como respaldo; test de contrato que alerte si el CSV cambia de esquema o deja de actualizarse. Sigue siendo indocumentado: si cae, degradar a USGS.
 4. **Recortar el claim a "la primera plataforma universitaria de información sísmica integrada del Ecuador"** y orientar la historia de medios a lo local (IGEPN + español + UCE), no a velocidad imposible.
 5. **Despliegue: 1 servicio + DB gestionada free** (servicio web + Postgres free); arquitectura modular para extraer microservicios si el sílabo los exige.
 6. **Mover SOS/familia al final del cronograma** y agregar historia legal: consentimiento + política de datos antes de una línea de tracking.
