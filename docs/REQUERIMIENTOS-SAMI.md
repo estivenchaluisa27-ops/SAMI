@@ -1,0 +1,502 @@
+# SAMI — Especificación de Requerimientos (SRS)
+
+- **Proyecto:** SAMI — Sistema de Alerta y Monitoreo Inteligente · Asistente IA: ORION
+- **Institución:** Universidad Central del Ecuador (UCE) · FICA · Arquitectura de Software + Marcos de Desarrollo 2 · semestre oct-2026 → feb-2027
+- **Equipo:** 4 personas (roles en §9.4) · **Documento:** revisión 1 · **Fecha:** 2026-10-19 · **Estado:** BORRADOR PARA CONSENSO DEL EQUIPO
+- **Fuentes base:** `Plan/SAMI_Plan_Maestro.pdf` (9 pp.) · `docs/EVALUACION-SAMI.md` (rev. 4, verificación web en vivo) · prototipos `Plan/mapa-mejorado.html` y `mapa-movil.html`
+- **Regla de oro del documento:** toda promesa aquí es verificable. Donde el plan original prometía algo imposible (p. ej. "infografía en 10 segundos"), este SRS registra la **corrección** y su razón.
+
+Cómo leer: §4 (RF) y §5 (RNF) son el contrato; §6-§8 son la solución técnica y de diseño; §9 dice qué se construye primero; §10 lista los riesgos; los **Anexos C** contienen las decisiones que el equipo debe ratificar en reunión.
+
+---
+
+## 1. Resumen y estado
+
+**Qué es SAMI.** Plataforma web (PWA) sísmica para Ecuador: mapa 3D interactivo con sismos globales (USGS) y locales (IGEPN), ficha de evento con hora local, compartir a WhatsApp/Telegram, infografía automática del evento, asistente ORION (texto y voz, español primero) y guía de emergencias. **Posicionamiento aprobado:** *"la primera plataforma universitaria de información sísmica integrada del Ecuador"*.
+
+**Qué NO es SAMI.** No es un sistema de alerta temprana (EEW), no detecta sismos propios, no predice, y **no promete "10 segundos"**: las fuentes oficiales (IGEPN/USGS) publican minutos después de un sismo; el techo es físico, no tecnológico (ver `EVALUACION-SAMI.md` §5.1). Prometer velocidad imposible mata la credibilidad ante el primer sismo real.
+
+**Estado del consenso:** las decisiones D1-D8 (Anexo C) reflejan las recomendaciones de la evaluación rev. 4. Las marcadas *propuesta* requieren ratificación del equipo; las marcadas *pendiente sílabo* dependen de las herramientas obligatorias de la materia.
+
+---
+
+## 2. Introducción
+
+### 2.1 Propósito
+
+Este documento especifica **qué** se construirá (RF), **con qué calidad** (RNF), **cómo** (arquitectura), **con qué** (stack consensuado) y **con qué aspecto** (guía UI), con trazabilidad entre fases, sprints y criterios de aceptación. Es la fuente única para: (a) el equipo, (b) el profesor y (c) cualquier IA/asistente que colabore en el repositorio.
+
+### 2.2 Alcance
+
+- **En alcance (8 semanas, MVP):** PWA del mapa sísmico con fuentes USGS + IGEPN, ficha de evento, compartir, infografía SVG, ORION (texto; voz como Should), guía de emergencias, landing SEO en español, CI y despliegue free.
+- **En alcance condicionado (fase 2 dentro del semestre):** localización familiar + SOS (requiere política de datos y consentimiento **antes** de codificar), reportes "¿lo sentiste?", notificaciones push configurables, réplicas con modelo Omori-Utsu.
+- **Fuera de alcance (explícito):** alerta temprana propia, detección por sensores de teléfono, ML en el camino crítico, app nativa iOS/Android, API pública de SAMI, versión en inglés completa (i18n EN como Could).
+
+### 2.3 Definiciones
+
+| Término | Significado |
+|---|---|
+| Sismo / evento | Registro sísmico con hora, lat/lon, profundidad, magnitud y lugar |
+| EEW | Earthquake Early Warning: alerta en segundos tras el origen (fuera de alcance) |
+| Réplica | Sismo posterior al principal en la misma zona; modelable con Omori-Utsu |
+| PWA | Progressive Web App: instalable, offline básico, sin tiendas |
+| FCM | Firebase Cloud Messaging (push gratuito) |
+| MoSCoW | Must / Should / Could / Won't — priorización del alcance |
+| LOPDP | Ley Orgánica de Protección de Datos Personales (Ecuador) |
+| ChatProvider | Interfaz que abstrae el proveedor LLM de ORION |
+
+### 2.4 Referencias
+
+1. `Plan/SAMI_Plan_Maestro.pdf` — visión, funcionalidades, stack, fases F1-F7, equipo.
+2. `docs/EVALUACION-SAMI.md` rev. 4 — verificación free-tier, estudio competitivo, UI/UX, riesgos, recomendaciones.
+3. Prototipos funcionales: `mapa-movil.html` (móvil, 927 líneas) y `Plan/mapa-mejorado.html` (escritorio).
+4. USGS Earthquake API (GeoJSON, sin key) · IGEPN CSV `portal/eventos/www/events.csv` (indocumentado) · Firebase FCM · MapLibre GL JS v5.
+
+### 2.5 Supuestos y restricciones
+
+| # | Supuesto / Restricción | Impacto |
+|---|---|---|
+| S1 | Sílabo aún no incorporado: el profesor puede exigir herramientas (¿Docker? ¿Kubernetes? ¿microservicios desplegados?) | Congela D1/D7 hasta confirmar |
+| S2 | Equipo 3-4 personas en formación; experiencia previa del líder con Spring Boot + PostgreSQL + Thymeleaf + WebSockets | Favorece ese stack |
+| S3 | Presupuesto: 100% free-tier **excepto Claude API** (único gasto aceptado); no registrar tarjetas antes del sílabo | Limita hosting a free |
+| S4 | No hay GPU disponible: Stable Diffusion <10 s es inviable en free-tier | Fuerza infografía SVG/Canvas |
+| S5 | IGEPN no tiene API documentada; el CSV es indocumentado y sus términos de "Descarga de Datos" (uso no lucrativo, no redistribuir, citar) exigen confirmación escrita antes de republicar en producción | Adapter con contrato + fallback USGS |
+| S6 | USGS publica sismos en minutos; IGEPN publica preliminares ~3 min y revisados ~5-13 min | Prohíbe promesas de segundos |
+| S7 | Ecuador sísmicamente activo; el público ya conoce el semáforo IGEPN (verde <4 / naranja 4-5,4 / rojo >5,5) | Semántica de color con convención local |
+| S8 | Repo privado en cuenta `estivenchaluisa27-ops`; board Scrum de 4 personas con sprints de 14 días desde 2026-10-20 | Trazabilidad en §9 |
+
+---
+
+## 3. Descripción general
+
+### 3.1 Contexto y problema
+
+En Ecuador no existe una plataforma universitaria integrada de información sísmica moderna: hay datos oficiales (IGEPN, RENSIG, TERRAS 24/7) y canales de difusión (Telegram `@SismosVolcanesIGEPN`, app IGEPN de 2016), pero **no** una capa web/PWA que integre mapa interactivo + explicación con IA + infografía compartible + guía de emergencia, en español y con contexto local. Ese es el hueco — información y comprensión, no detección.
+
+### 3.2 Usuarios
+
+| Persona | Necesidades | Dolores actuales |
+|---|---|---|
+| Ciudadanía general (móvil) | "¿Acaba de temblar? ¿Qué tan fuerte? ¿Qué hago?" | Fuentes dispersas, lenguaje técnico, desinformación en redes |
+| Familias con parientes en zonas de riesgo | Saber ubicación de contactos, avisar bienestar | WhatsApp caótico en emergencias |
+| Personas mayores / poco técnicas | Guía clara paso a paso, voz | Sin guías locales simples |
+| Comunidad UCE y medios | Información citable, rápida y verificable | Pierden tiempo armando datos dispersos |
+| Administrador (equipo) | Operar fuentes, métricas, curaduría de noticias | — |
+
+### 3.3 Diferenciación (lo que el estudio competitivo enseña)
+
+1. **Falsos positivos = riesgo existencial** (caso Google/Ecuador feb-2025): SAMI **solo publica lo confirmado** por IGEPN/USGS; no emite alertas propias en el MVP.
+2. **Los segundos tienen techo físico**: "minutos" es honesto.
+3. **Lo local gana**: el valor está en español-EC, IGEPN, guía UCE — no en "más rápido".
+4. **Reportes ciudadanos, compartir y PWA+push** son expectativa de la categoría (IGEPN 2016, LastQuake, EQN, QuakesPH).
+5. **El LLM va fuera del camino crítico**: ORION explica; nunca decide ni alerta (patrón ALERTIX/EarthNet).
+6. **Licencias**: MIT/Apache se reutilizan con atribución; AGPL contamina; sin licencia = prohibido (Anexo A).
+
+### 3.4 Entorno operativo
+
+Navegadores modernos (Chrome/Edge/Firefox/Safari últimos 2 años) en Android gama media (objetivo primario), iOS (con límites de background documentados), escritorio. Red móvil variable; la app debe funcionar con datos cacheados y degradar con gracia si una fuente cae. UI dark-first.
+
+---
+
+## 4. Requerimientos funcionales
+
+Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta §9.3 (S1: 20-oct→02-nov; S2: 03→16-nov; S3: 17→30-nov; S4: 01→14-dic).
+
+### RF-01 — Plataforma base y PWA
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0101 | App web servida por Spring Boot; el mapa es una página estática (HTML/CSS/JS vanilla) | Must | F1 | Carga en navegador local y en deploy free |
+| RF-0102 | PWA instalable: manifest + iconos + service worker (shell + última data) | Must | F1 | Lighthouse PWA instalable; abrir offline muestra shell y último estado |
+| RF-0103 | Estado de actualización visible: "Actualizado a las HH:MM" + hora de última sincronización por fuente | Must | F1 | Panel muestra hora local (es-EC, America/Guayaquil) |
+| RF-0104 | Manejo de error de fuente: banner + reintento, sin pantalla rota | Must | F1 | Simular fuente caída (mock) y verificar banner + recuperación |
+| RF-0105 | Responsive móvil primero: layout usable desde 360 px | Must | F1 | Checklist en 360/768/1280 px |
+| RF-0106 | Tema oscuro único en MVP (tokens §8.2); claro como Could | Must | F1 | — |
+
+### RF-02 — Mapa sísmico 3D
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0201 | Globo terráqueo interactivo (MapLibre GL v5, `projection: globe`) con puntos de sismos | Must | F1 | Prototipo `mapa-movil.html` portado y funcionando con datos vivos |
+| RF-0202 | Tamaño del punto interpolado por magnitud y zoom | Must | F1 | Expresiones `interpolate` visibles en 3 niveles de zoom |
+| RF-0203 | Semántica de color **por magnitud** (convención IGEPN: verde <4 / naranja 4-5,4 / rojo >5,5) + **recencia** mediante halo/pulso (≤1 h pulsa; ≤24 h halo; resto plano) | Must | F1 | Leyenda en panel; daltonismo cubierto por tamaño + halo (nunca solo color) — decisión D4 |
+| RF-0204 | Contadores por franja temporal (hoy / 24 h / semana) en panel de resumen | Must | F1 | Recalculan con cada actualización |
+| RF-0205 | Clic (tolerancia táctil ±12 px) abre ficha del evento con anillo de selección | Must | F1 | Prueba manual en móvil y escritorio |
+| RF-0206 | Geolocalización del usuario (Web Geolocation API, solo con permiso) + distancia al sismo más cercano | Must | F1 | Con permiso: marcador "mi ubicación" y distancia en km |
+| RF-0207 | Filtros: fecha (desde/hasta) y magnitud mínima; fuente cuando el adapter IGEPN esté activo | Must | F1 | Filtros se reflejan en mapa y contadores |
+| RF-0208 | Giro automático del globo que se detiene al interactuar; opción "reducir movimiento" respetada | Should | F1 | `prefers-reduced-motion` desactiva giro y pulsos |
+| RF-0209 | Modo rendimiento móvil: si el globo degrada FPS en gama media, cambiar a proyección mercator automáticamente u ofrecerla | Should | F1 | Medición en dispositivo real; registro de la decisión |
+| RF-0210 | Actualización sin recargar (SSE/WebSocket) para eventos nuevos | Should | F1/S3 | Evento nuevo aparece sin refresco manual |
+
+### RF-03 — Fuentes de datos sísmicos
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0301 | Adapter USGS (GeoJSON, sin key; polling 60 s recomendado) como fuente global | Must | F1 | Datos visibles + test de integración contra fixture real |
+| RF-0302 | Adapter IGEPN: poll del CSV `portal/eventos/www/events.csv` (columnas lat/lon/mag/depth/time/status/id/place) como fuente Ecuador | Must | F1/S2 | Eventos IGEPN visibles; publicado solo `status` confirmed/reviewed |
+| RF-0303 | Fallback: si IGEPN cae o cambia de esquema, Ecuador usa USGS y el panel lo indica | Must | S2 | Test de contrato detecta cambio de cabecera; degradación verificada |
+| RF-0304 | Esquema común normalizado de evento (id, fuente, hora UTC, lat, lon, profundidad, magnitud, lugar, status, oficial) con deduplicación por origen | Must | S2 | Dos fuentes del mismo sismo no se pintan duplicadas (ventana ±300 km / ±120 s, patrón EQN) |
+| RF-0305 | Atribución visible: "Sismos: USGS · IGEPN" y disclaimer de datos preliminares; IGEPN como referencia oficial en Ecuador | Must | F1 | Créditos en footer y ficha |
+| RF-0306 | Salud de fuentes registrada (última sincronización, último evento, estado) y visible | Should | S2 | Endpoint `/api/estado` + indicador en panel |
+
+### RF-04 — Ficha de evento y compartir
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0401 | Ficha: magnitud grande, lugar, profundidad, hora local es-EC (America/Guayaquil), "hace X" | Must | F1 | `toLocaleString("es-EC")` verificado |
+| RF-0402 | **Eliminar** el "riesgo de réplicas" con fórmula inventada; mientras no exista modelo, no se muestra | Must | F1 | Sin campo riesgo en ficha MVP |
+| RF-0403 | Compartir evento: WhatsApp y Telegram primero + "copiar enlace" (Web Share API en móvil) | Must | S2 | Enlace profundo abre la ficha del evento |
+| RF-0404 | Réplicas con modelo publicado (Omori-Utsu) — solo si se implementa el modelo; si no, no existe la función | Could | F2 | Sin modelo no hay UI |
+| RF-0405 | Reporte "¿Lo sentiste?" (3 niveles) con mapa de reportes | Could | F2 | Patrón de categoría; fase 2 |
+
+### RF-05 — ORION (asistente IA)
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0501 | Chat de texto en español que responde sobre el sismo actual y qué hacer; contexto del evento seleccionado incluido en el prompt | Must | F3 | Preguntas de prueba responden con datos del evento |
+| RF-0502 | Abstracción `ChatProvider`: producción = Claude API (único gasto); iteración = proveedor free; cambiar proveedor no toca la UI | Must | F3 | Dos implementaciones intercambiables por configuración |
+| RF-0503 | La API key del LLM vive solo en el servidor; el navegador nunca la ve | Must | F3 | Inspección de red no muestra la key |
+| RF-0504 | Modo emergencia: guía simplificada paso a paso durante un evento | Should | F3 | Flujo probado en demo |
+| RF-0505 | Voz: lectura en voz alta con Web Speech API (TTS) en español | Should | F3 | Audio en Chrome/Edge/Android |
+| RF-0506 | Guardas: ORION explica, no alerta ni predice; incluye disclaimers y deriva a fuentes oficiales | Must | F3 | Respuestas ante "¿va a haber otro sismo?" no afirman predicciones |
+| RF-0507 | Límite de uso (rate limit) por sesión/IP para controlar el costo de Claude | Must | F3 | Prueba de límite superado |
+
+### RF-06 — Infografía automática
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0601 | Infografía del evento compuesta en servidor con SVG/Canvas (mapa + datos + marca SAMI UCE + atribución) en <2 s | Must | F4 | Endpoint devuelve SVG/PNG válido |
+| RF-0602 | Auto-trigger por umbral configurable (p. ej. M≥4,5 en Ecuador o M≥6 global) + generación manual | Should | F4 | Evento de prueba dispara la generación |
+| RF-0603 | Descarga y compartir de la infografía (WhatsApp/Telegram/guardar) | Must | F4 | Imagen descargable desde la ficha |
+| RF-0604 | Sin promesas de tiempo: copy de la infografía no menciona "10 segundos"; muestra hora del evento y hora de generación | Must | F4 | Revisión de textos aprobada |
+| RF-0605 | Stable Diffusion queda como "fase premium" futura (requiere GPU); no se implementa en MVP | Won't | — | Consta aquí para que nadie lo re-descubra |
+
+### RF-07 — Emergencias
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0701 | Guía ANTES / DURANTE / DESPUÉS, mochila de emergencia y primeros auxilios, en lenguaje simple | Must | F6 | Contenido revisado; accesible desde navegación principal |
+| RF-0702 | Números de emergencia Ecuador (911, Cruz Roja, IGEPN) visibles | Must | F6 | Enlaces `tel:` funcionan en móvil |
+| RF-0703 | Zonas seguras / hospitales: mapa de referencia con fuente declarada (OSM/Overpass u otra citable; no Esri productivo) | Should | F6 | Fuente y licencia documentadas |
+| RF-0704 | Contenido crítico disponible offline (cache del service worker) | Should | F6 | Modo avión muestra la guía |
+
+### RF-08 — Noticias verificadas
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0801 | Feed curado de fuentes oficiales (IGEPN, SGR/gobierno) y medios verificados; **sin** agregación abierta | Should | F6 | Lista de fuentes aprobada por el equipo |
+| RF-0802 | ORION resume la noticia en lenguaje simple (bajo demanda) | Could | F6 | Resumen con enlace a la fuente original |
+| RF-0803 | Push FCM al suscribirse: umbral de magnitud y región configurables por el usuario | Should | S3/S4 | Notificación recibida en Android |
+
+### RF-09 — Cuentas, roles y admin
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-0901 | Registro/login con Spring Security + BCrypt; sesión multi-dispositivo | Should | F2 | Flujo completo en deploy |
+| RF-0902 | Roles usuario/admin; admin: gestionar fuentes curadas y métricas básicas | Should | F2 | Acciones de admin restringidas |
+| RF-0903 | Uso anónimo del mapa sin cuenta (cuenta solo para familia/push/historial) | Must | F1 | Mapa funciona sin login |
+
+### RF-10 — Localización familiar y SOS (condicionado)
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-1001 | **Puerta legal previa:** política de datos + flujos de consentimiento escritos y revisados antes de la primera línea de tracking (LOPDP; reglas reforzadas para menores) | Must (gate) | F5 | Documento + flujo aprobados por el equipo |
+| RF-1002 | Contactos de confianza con consentimiento mutuo; la ubicación solo la ven contactos aprobados | Should | F5/F2 | Prueba con 2 cuentas |
+| RF-1003 | Ubicación en tiempo real con retención mínima (efímera; sin histórico por defecto) | Should | F5/F2 | Inspeccionar DB: sin trazas históricas |
+| RF-1004 | Botón SOS que alerta a todos los contactos (con ubicación puntual) | Should | F5/F2 | Prueba end-to-end |
+| RF-1005 | Revocación inmediata de consentimiento y borrado de datos del módulo | Must | F5/F2 | Flujo de borrado verificado |
+
+### RF-11 — Distribución y SEO
+
+| ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
+|---|---|---|---|---|
+| RF-1101 | Landing pública estática en español con JSON-LD (dataset/FAQ) orientada a "temblor en Ecuador hoy" (patrón QuakeGuard) — sin datos sensibles | Should | F6 | Rich results test pasa |
+| RF-1102 | Canal de difusión Telegram tipo `@SismosSAMI` (después del MVP) | Could | F2 | Evaluar tras demo |
+| RF-1103 | Licencia del repositorio definida (sugerencia MIT o Apache-2.0) + `NOTICE` si se reutiliza código de terceros | Must | S1 | Archivo `LICENSE` en el repo |
+
+---
+
+## 5. Requerimientos no funcionales
+
+| ID | Categoría | Requerimiento | Verificación |
+|---|---|---|---|
+| RNF-01 | Rendimiento | Primera carga usable <3 s en 4G simulada (gama media Android); globo interactivo fluido (objetivo ≥30 FPS) | Lighthouse + dispositivo real con throttling |
+| RNF-02 | Rendimiento | Infografía SVG generada <2 s server-side; polling USGS 60 s (recomendado por USGS), IGEPN 60-120 s | Medición en logs |
+| RNF-03 | Costo | 0 USD/mes excepto Claude API; sin tarjetas registradas antes del sílabo | Revisión de cuentas |
+| RNF-04 | Disponibilidad | Degradación con gracia por fuente; estado visible; sin pantallas rotas (best effort free-tier, sin SLA) | Pruebas de caída simulada (mock) |
+| RNF-05 | Seguridad | HTTPS; BCrypt; validación de entrada; CORS restringido; rate limit en ORION; API keys solo en servidor (env vars) | Checklist + revisión de código |
+| RNF-06 | Privacidad | LOPDP: consentimiento explícito, minimización (ubicación efímera), borrado a solicitud; sin tracking de terceros/ads en MVP | Documento de política + pruebas de flujo |
+| RNF-07 | Legal-datos | IGEPN: confirmar por escrito términos antes de republicar en producción; atribución siempre; USGS/OSM citados | Correo a IGEPN + footer |
+| RNF-08 | Accesibilidad | WCAG 2.1 AA: contraste verificado (rojo 5,7:1 · naranja 9,7:1 · verde 9,4:1 · texto suave 8,3:1 sobre `#050a14`); foco visible; `aria-live`; no depender solo del color; `prefers-reduced-motion` | axe/Lighthouse + revisión manual |
+| RNF-09 | Usabilidad | Español-EC primero; fecha/hora local; lenguaje claro para adultos mayores; targets táctiles ≥44 px | Pruebas con usuario real |
+| RNF-10 | Compatibilidad | Últimas 2 versiones Chrome/Edge/Firefox/Safari; Android gama media primario; límites iOS de background documentados | Matriz de pruebas |
+| RNF-11 | Mantenibilidad | Arquitectura modular (módulos = futuros microservicios), código en español-EC en UI y inglés en código; linters; tests unitarios + contract test del CSV IGEPN | CI verde |
+| RNF-12 | Interoperabilidad | REST/JSON documentado (OpenAPI); SSE/WebSocket para vivo; endpoints versionados `/api/…` | Swagger/OpenAPI publicado localmente |
+| RNF-13 | Observabilidad | Logs estructurados de sincronización por fuente; métricas mínimas (últimas sync, errores, latencias) en panel admin | `/api/estado` + logs |
+| RNF-14 | Trazabilidad de datos | Toda cifra mostrada lleva fuente + hora; disclaimers de dato preliminar junto a USGS/IGEPN | Revisión UI |
+| RNF-15 | Escalabilidad académica | Diseño para decenas de usuarios concurrentes (demo); camino documentado a más (caché, CDN) sin rediseño | Documento de arquitectura §6 |
+
+---
+
+## 6. Arquitectura
+
+### 6.1 Estilo y decisión base (D1, Anexo C)
+
+**Propuesta ratificada en este SRS:** **monolito modular** desplegado como **1 servicio** (Spring Boot) con módulos alineados a los "microservicios" del plan (MS1-MSM6) y límites claros de dominio (paquetes por módulo, interfaces internas). Razones: ningún referente del dominio usa 6 microservicios en MVP; free-tier no aguanta 6 JVMs 24/7 (750 instance-hours/mes en Render vs ~4.380 h requeridas); con 4 personas y 8 semanas, "microservicios" sin infraestructura = monolito distribuido con latencia extra.
+
+- **Plan B (si el sílabo exige microservicios desplegados):** desplegar los módulos como servicios separados en **Oracle Cloud Always Free** (única excepción técnica verificada; tarjeta requerida, capacidad variable, riesgo de reclamación de instancias idle) o demostrar con `docker-compose` local + diagrama en la entrega.
+- **Plan C (demo académica):** perfil `docker-compose` con los módulos levantados en local para la presentación.
+
+### 6.2 Componentes
+
+```
+Cliente PWA (móvil/escritorio)
+  ├─ Mapa MapLibre v5 (globo) + capas sísmicas
+  ├─ Panel resumen + filtros + ficha de evento + compartir
+  ├─ Chat ORION (texto; TTS Web Speech) 
+  └─ Guía de emergencias (offline-cache)
+        │ HTTPS/JSON · SSE (Should)
+        ▼
+SAMI Service (Spring Boot 3.x, Java 17) — monolito modular
+  ├─ API Gateway interno (REST /api, versionado; OpenAPI)
+  ├─ Módulo Sismos: SismoSource(USGS | IGEPN-CSV) + normalizador + dedupe + caché (Caffeine)
+  ├─ Módulo Alertas: suscripciones push + reglas de umbral (FCM)
+  ├─ Módulo ORION: ChatProvider(Claude | free) + guardas + rate limit
+  ├─ Módulo Usuarios+Familia: Spring Security (BCrypt), contactos, ubicación efímera, SOS [F2, gate legal]
+  ├─ Módulo Infografía: compositor SVG/Canvas server-side
+  ├─ Módulo Noticias: feed curado + resumen bajo demanda
+  └─ Admin mínimo: estado de fuentes + métricas
+        │ JPA/Liquibase o Flyway
+        ▼
+PostgreSQL 17 (Neon/Supabase free) + caché en memoria (sismos recientes)
+        ▲ push vía FCM (gratis) · cron de sincronización (Spring @Scheduled)
+```
+
+### 6.3 Modelo de datos (esqueleto)
+
+| Entidad | Campos clave | Notas |
+|---|---|---|
+| `evento_sismico` | id, fuente, fuente_evento_id, hora_utc, lat, lon, profundidad_km, magnitud, lugar, status, es_oficial, actualizado_en | Dedupe; solo oficiales visibles |
+| `fuente_salud` | fuente, ultima_sync, ultimo_evento, estado | RF-0306 |
+| `usuario` | id, email, hash, rol, creado_en | F2 |
+| `suscripcion_push` | token, umbral_mag, region, idioma, activo | FCM |
+| `contacto_confianza` | usuario_id, contacto_id, estado, consentimiento_en | Gate legal F5 |
+| `ubicacion_efimera` | usuario_id, lat, lon, ts, expira_en | Sin histórico |
+| `noticia` | fuente, titulo, url, publicado_en, resumen_orion | Feed curado |
+| `infografia` | evento_id, ruta_svg, generado_en | RF-06 |
+| `reporte_sentido` | evento_id, usuario_id, nivel, ts | Fase 2 |
+
+Retención: ubicación efímera con TTL corto; sin almacenar ubicaciones históricas por defecto (LOPDP).
+
+### 6.4 API (mínimo)
+
+| Endpoint | Método | Propósito |
+|---|---|---|
+| `/api/sismos?desde&hasta&magMin&fuente` | GET | Lista filtrada (GeoJSON-like) |
+| `/api/sismos/{id}` | GET | Ficha de evento |
+| `/api/sismos/cercanos?lat&lon&radioKm` | GET | Distancia al más cercano |
+| `/api/estado` | GET | Salud de fuentes (RF-0306) |
+| `/api/infografia/{eventoId}.svg` | GET | Infografía (RF-0601) |
+| `/api/orion/chat` | POST | Chat con contexto del evento (RF-0501/0507) |
+| `/api/push/suscribir` | POST | Suscripción FCM (RF-0803) |
+| `/api/auth/*` | POST | Registro/login/me (F2) |
+| `/api/stream/sismos` | SSE | Actualización viva (RF-0210) |
+
+Contratos documentados con OpenAPI (springdoc); el adapter IGEPN lleva **test de contrato** que falla si cambia la cabecera del CSV (RNF-11).
+
+### 6.5 Despliegue (D7)
+
+**Propuesta:** 1 servicio web en **Render free** (512 MB / 0,1 CPU; sleep a los 15 min idle — aceptar cold start ~1 min en demo y documentarlo; keep-alive opcional con cron externo gratuito si el sílabo lo permite) + **PostgreSQL gestionada free en Neon o Supabase** (evitar Postgres free de Render: expira a los 30 días). CI con GitHub Actions (build + tests + lint). Docker multi-stage para portabilidad. **No** registrar tarjetas antes de confirmar el sílabo (S3).
+
+---
+
+## 7. Stack tecnológico (consenso)
+
+| Capa | Elección | Versión / detalle | Descartes y razón |
+|---|---|---|---|
+| Frontend | **HTML/CSS/JS vanilla + PWA** (sin framework) | Service worker propio; sin build step | ❌ React (complejidad innecesaria para el MVP; el prototipo es vanilla); ❌ Thymeleaf para el mapa (solo si se usa en landing SEO o admin) |
+| Mapa | **MapLibre GL JS** | v5, `projection: globe`; pinear versión exacta | ❌ Globe.gl (más pesado; el plan lo decía, el prototipo ya eligió MapLibre — unificar al prototipo) |
+| Tiles/base | **OpenFreeMap / OSM dark** con atribución (propuesta); Esri solo como referencia académica no productiva | — | ❌ Esri World Imagery en producción (términos: no comercial, terceros, discontinuable — D6) |
+| Backend | **Java 17 + Spring Boot 3.x + Maven** | Spring Web, Security, Data JPA, @Scheduled, WebSocket/SSE | ✅ Dominio previo del equipo (proyecto ganador anterior) |
+| Auth | Spring Security + BCrypt; sesión multi-dispositivo | F2 | — |
+| Base de datos | **PostgreSQL 17** + caché Caffeine | Neon/Supabase free; migraciones Flyway | ❌ Postgres free de Render (30 días); ❌ Firestore (cobro por lectura) |
+| Sismos globales | **USGS API** (GeoJSON, sin key) | Polling 60 s; 20k eventos/consulta | — |
+| Sismos Ecuador | **CSV IGEPN** (adapter con contrato) + fallback USGS | Solo `status` confirmed/reviewed; confirmar términos por escrito | ❌ Scraping HTML (frágil); ❌ "API IGEPN" (no existe) |
+| ORION | **Claude API** tras `ChatProvider`; iteraciones con proveedor free | El único costo aceptado; LLM fuera del camino crítico | ❌ Gemini (descartado); ❌ modelos opencode free (fallan en el entorno hijo); sin hard-dependencia |
+| Voz | Web Speech API (TTS; STT como Could) | Gratis, navegador | — |
+| Infografía | **SVG/Canvas server-side** (<2 s) | Marca SAMI UCE + atribución | ❌ Stable Diffusion en MVP (GPU; HF free = 0 créditos — D3) |
+| Push | **Firebase FCM** | Gratis (sin el tope "1M/mes" del plan) | — |
+| Geocodificación/zonas seguras | OSM/Overpass (Should, F6) | Fuente declarada | ❌ datos propietarios |
+| Hosting | **Render free (1 servicio) + Neon/Supabase** | Plan B: Oracle Always Free si sílabo exige N servicios | ❌ 6 JVMs en cualquier free-tier (D1) |
+| CI/CD | GitHub Actions + Squash merge | Pipeline: build, tests, lint | — |
+| Herramientas | Git/GitHub, GitHub Projects (Scrum 4), NetBeans 22 o VS Code, PgAdmin 4, Postman/Insomnia | — | — |
+| Licencia del repo | Por definir: propuesta **MIT o Apache-2.0** + `NOTICE` | RF-1103 | ❌ AGPL heredada por copiar EarthNet; ❌ código sin licencia |
+
+**Costos:** todo free-tier excepto Claude API. Riesgos de costo documentados en §10.
+
+---
+
+## 8. Guía de diseño UI (front)
+
+### 8.1 Principios
+
+Premium y urgente (no genérico), pero **calmado en emergencia**: la info primero, sin alarmismo. Móvil primero real (gama media Android). Toda cifra con fuente + hora. El diseño validado del prototipo se conserva; los cambios se listan como decisiones (D4).
+
+### 8.2 Paleta (tokens verificados del prototipo — mantener)
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--fondo` | `#050a14` | Fondo base de la app |
+| `--panel` | `rgba(8, 15, 30, 0.88)` + `blur(10-12px)` | Paneles glass (resumen, ficha) |
+| `--borde` | `rgba(140, 170, 220, 0.2)` | Bordes y separadores |
+| `--texto` | `#e8eefb` | Texto principal |
+| `--texto-suave` | `#8fa0c0` | Texto secundario (8,3:1 sobre fondo ✔ AA) |
+| `--rojo` | `#ff4136` | Magnitud >5,5 / inquietud / SOS (5,7:1 ✔) |
+| `--naranja` | `#ff9f1c` | Magnitud 4-5,4 / atención (9,7:1 ✔) |
+| `--verde` | `#2ecc71` | Magnitud <4 / ok (9,4:1 ✔) |
+| Cielo globo | `#0b1e3a` / `#2a5a9c` | `sky-color` / `horizon-color` de MapLibre |
+| Fondo globo | `#02060f` | `background-color` del estilo |
+
+Semántica doble (D4): **color = magnitud** (convención IGEPN, familiar al público) · **recencia = halo/pulso** (≤1 h pulsa; ≤24 h halo; resto plano). Nunca depender solo del color: el tamaño también varía con magnitud.
+
+### 8.3 Tipografía
+
+- Familia: `"Segoe UI", system-ui, -apple-system, Roboto, sans-serif` (como el prototipo). Sin webfonts externas en MVP (rendimiento).
+- Cifras de datos: `font-variant-numeric: tabular-nums`; opcional mono (`ui-monospace`) para bloques técnicos (patrón QGM), como Should.
+- Escala sugerida: magnitud en ficha 40-48 px bold; títulos 20-24 px; cuerpo 14-16 px; secundario 12-13 px. Mínimo táctil 44 px.
+
+### 8.4 Componentes (inventario del prototipo a portar)
+
+Panel de resumen colapsable (cabecera con mini-contadores + botón ▾) · leyenda de filas con contador por franja · estado "Actualizado a las HH:MM" · ayuda de interacción · ficha de detalle (aside/bottom-sheet móvil) con magnitud grande, lugar, profundidad, hora local, "hace", nota de fuente · aviso inferior de datos preliminares + IGEPN oficial · toast de feedback · banner de error con reintento · botón SOS (rojo, solo F5) · chat ORION · tarjeta de infografía · tarjetas de emergencias (contenido estático) · chips de filtro (fecha/magnitud/fuente).
+
+Estados: selección con anillo; punto pulsante ≤1 h; hover/focus visibles; esqueleto de carga en panel; empty state "Sin sismos en el rango".
+
+### 8.5 Bibliotecas y assets
+
+| Necesidad | Elección | Nota |
+|---|---|---|
+| Mapa | MapLibre GL JS v5 (jsdelivr, pinear versión; evaluar self-host) | Prototipo ya lo usa |
+| Iconos | SVG inline propios | Sin librería de iconos |
+| CSS | Vanilla con variables CSS; sin framework | Tokens §8.2 |
+| Animaciones | CSS (`pulse`, `fade`); respetar `prefers-reduced-motion` | Sin librerías |
+| Voz | Web Speech API (nativo) | Chrome/Edge/Android; degradar sin él |
+| Compartir | Web Share API con fallback a enlaces wa.me / t.me | RF-0403 |
+| Push | Firebase JS SDK (FCM) | Solo con opt-in |
+| PWA | manifest + service worker propios (modelo QuakesPH, MIT — atribuir) | RF-0102 |
+
+### 8.6 Accesibilidad y copy
+
+WCAG 2.1 AA (RNF-08): foco teclado visible, `aria-label`/`aria-live` en panel y ficha, alternativas textuales al mapa (los contadores y la ficha son la vía accesible), contraste ya verificado. Copy en español-EC, sin alarmismo ("Dato preliminar. Fuente: USGS. Información oficial en Ecuador: IGEPN."), disclaimer de IA en ORION ("ORION explica, no predice"), y **prohibido** el copy "10 segundos" / "más rápido que los medios".
+
+---
+
+## 9. Alcance MVP, fases y trazabilidad
+
+### 9.1 Definición de MVP (demo académica)
+
+Must completos: RF-01 (PWA), RF-02 (mapa completo), RF-03 (USGS; IGEPN si el contrato está verde), RF-0401-0403 (ficha + compartir), RF-05 (ORION texto + guardas; voz como Should), RF-06 (infografía SVG), RF-07 (emergencias 0701-0702), RF-0903 (anónimo), RNF-01..09. **Should** (si el tiempo alcanza): notificaciones push, noticias, SEO, SSE, voz. **Fase 2 (semestre):** familia+SOS con gate legal, ¿lo sentiste?, Omori-Utsu, Telegram, i18n EN.
+
+### 9.2 Mapa de fases (Plan Maestro ajustado)
+
+| Fase | Semanas | Contenido (ajustado con evaluación) |
+|---|---|---|
+| F1 | 1-2 | MVP mapa: MapLibre globo, USGS, semáforo doble (D4), ficha, geolocalización, PWA s1, filtros fecha/magnitud |
+| F2 | 2-3 | Auth y usuarios (Spring Security) |
+| F3 | 3-4 | ORION: ChatProvider + Claude + guardas; voz Should |
+| F4 | 4-5 | Infografía SVG + auto-trigger + compartir |
+| F5 | 5-6 | Familia + SOS — **solo tras gate legal RF-1001** (evaluación: al final, no MVP) |
+| F6 | 6-7 | Emergencias + noticias + landing SEO |
+| F7 | 7-8 | Pulido responsive, pruebas con datos reales, demo, estrategia de medios (honesta) |
+
+### 9.3 Trazabilidad con el board (sprints 14 días desde 2026-10-20)
+
+| Sprint | Fechas | Foco | RF/Entregable |
+|---|---|---|---|
+| S1 | 20-oct → 02-nov | F1 + base | RF-01, RF-02, RF-03 (USGS), RF-0401/0402, LICENSE, CI |
+| S2 | 03-nov → 16-nov | Fuentes + cuentas | RF-0302/0303/0304/0306, RF-0403, RF-09 |
+| S3 | 17-nov → 30-nov | ORION + vivo | RF-05, RF-0210, inicio RF-08-0803 |
+| S4 | 01-dic → 14-dic | Infografía + cierre MVP | RF-06, RF-07, RF-1101, burndown demo |
+| S5-S6 | dic-ene | Fase 2 condicionada | RF-10 (gate legal), RF-0405, RF-0404, RF-1102 |
+
+### 9.4 Equipo (del Plan Maestro; ratificar con nombres reales en README)
+
+| Rol asignado (plan) | Foco según este SRS |
+|---|---|
+| Andrés Vinueza (líder) | Módulo Sismos + adapter USGS/IGEPN + integración + CI |
+| Victor Cumbicus (probable) | Frontend: mapa, PWA, geolocalización, push |
+| Integrante 3 | ORION + emergencias + voz |
+| Integrante 4 (si se suma) | Cuentas/seguridad + infografía + testing/docs |
+
+---
+
+## 10. Riesgos y mitigaciones
+
+| # | Riesgo | Prob. | Impacto | Mitigación |
+|---|---|---|---|---|
+| R1 | Sílabo exige herramientas desconocidas (Docker/K8s/microservicios desplegados) | Media | Alto | Congelar D1/D7 hasta confirmar; Plan B/C §6.1; no comprar ni registrar nada aún |
+| R2 | Reputación: primer error de datos o promesa incumplida | Baja | Muy alto | Solo fuentes oficiales; nada de alertas propias; copy honesto (prohibido "10 s") |
+| R3 | IGEPN: términos de datos o CSV cambia/cae | Media | Alto | Confirmación por escrito (acción §11); test de contrato; fallback USGS |
+| R4 | Costo Claude API sin free-tier | Media | Medio | Rate limit, ChatProvider con proveedor free para iterar, presupuesto mínimo |
+| R5 | Free-tier: cold start Render (sleep 15 min), DB expira (evitar Render Postgres) | Alta | Medio | Neon free; keep-alive opcional; demo calentada antes de presentar |
+| R6 | Equipo incompleto o sobrecargado (3-4 personas, 2 materias) | Media | Alto | MoSCoW estricto; fases cortas; fase 2 condicionada, no bloqueante |
+| R7 | Localización familiar: riesgo legal (LOPDP) y de batería/backend | Media | Alto | Gate legal RF-1001; ubicación efímera; fase tardía |
+| R8 | Tiles/latencia en móvil gama media (globo pesado) | Media | Medio | RF-0209 modo rendimiento; medir antes de F7 |
+| R9 | Falsos positivos percibidos por datos preliminares USGS/IGEPN | Media | Alto | `status` + disclaimers + "preliminar/revisado" visible |
+| R10 | Licencias de terceros (copiar sin licencia) | Baja | Muy alto | Anexo A; `NOTICE`; revisar cada PR |
+
+---
+
+## 11. Acciones inmediatas
+
+1. **Confirmar sílabo** y herramientas obligatorias → actualizar D1/D7 (Anexo C).
+2. **Ratificar D1-D8** en la primera reunión de equipo (este documento es la base).
+3. **Enviar correo al IGEPN** solicitando confirmación escrita de términos para republicar eventos (R3).
+4. **Definir licencia del repo** (MIT/Apache-2.0) + crear `LICENSE` y `NOTICE`.
+5. **Registrar equipo real** en README y asignar issues #1-#4 del board; crear issues por RF Must de S1.
+6. **Congelar la semántica de color (D4)** y portar `mapa-movil.html` a la base del proyecto.
+7. **Crear fixture de contrato IGEPN** y primer test de integración USGS (CI desde S1).
+
+---
+
+## Anexo A — Competidores y licencias (resumen de la evaluación)
+
+| Referente | Qué enseña | Licencia/estado |
+|---|---|---|
+| Earthquake Network | Control de falsos positivos (1 FA/año); countdown; reportes | Cerrado |
+| MyShake | Batería primero; medir latencia; ML en el teléfono | Cerrado |
+| LastQuake | Personalización de notificaciones; bots; 37 idiomas | Cerrado |
+| Google Android Alerts | Ecuador feb-2025: alertar sin confirmación quema confianza | Cerrado |
+| EarthNet-EEW | Presupuestos de latencia; consenso; "nada de ML" crítico | **AGPL-3.0**: estudiar, no copiar |
+| ALERTIX-AI | Arquitectura multi-amenaza con 0 APIs de pago; Omori-Utsu | Apache-2.0: reutilizable con atribución |
+| QuakesPH | PWA vanilla completa, offline, accesible | MIT: reutilizable |
+| Global-Quake-Monitor | Three.js/Globe.gl, panel con contadores | MIT: reutilizable |
+| quakeguard / seismic-live | Growth: PWA+push+SEO | **Sin licencia: prohibido copiar** |
+
+## Anexo B — Glosario sísmico mínimo
+
+Magnitud (energía liberada; escala del evento), profundidad (km; someros = mayor sacudida superficial), epicentro (proyección en superficie), réplica (sismo posterior en la misma zona; modelo Omori-Utsu para su decaimiento), preliminar vs revisado (los datos se corrigen; IGEPN publica `status`), EEW (alerta en segundos — fuera de alcance), intensidad (efecto local; distinta de magnitud).
+
+## Anexo C — Decisiones abiertas para consenso
+
+| ID | Decisión | Propuesta (recomendada por la evaluación rev.4) | Estado |
+|---|---|---|---|
+| D1 | Arquitectura de despliegue | Monolito modular en 1 servicio; Plan B Oracle si el sílabo exige | *pendiente sílabo* |
+| D2 | Biblioteca del mapa | MapLibre GL v5 (globo) — unificar documentos al prototipo; retirar Globe.gl | *propuesta* |
+| D3 | Infografía | SVG/Canvas server-side (<2 s); Stable Diffusion "premium" fuera del MVP | *propuesta* |
+| D4 | Semántica de color | Color = magnitud (IGEPN) + recencia = halo/pulso | *propuesta* |
+| D5 | Frontend | Vanilla PWA sin framework (React descartado; Thymeleaf solo landing/admin) | *propuesta* |
+| D6 | Tiles | OpenFreeMap/OSM con atribución; Esri solo referencia académica no productiva | *propuesta* |
+| D7 | Hosting | Render free (1 servicio) + Neon/Supabase; sin tarjetas antes del sílabo | *pendiente sílabo* |
+| D8 | Familia/SOS | Fase 2 con gate legal (RF-1001); no MVP | *propuesta* |
+
+## Anexo D — Fuentes
+
+- `Plan/SAMI_Plan_Maestro.pdf` (visión, stack, fases, equipo, prompt maestro).
+- `docs/EVALUACION-SAMI.md` rev. 4 (todas las verificaciones web: USGS, IGEPN CSV, Esri, Render, Claude, HF, Oracle, licencias, Playwright).
+- Prototipos `mapa-movil.html`, `Plan/mapa-mejorado.html` (tokens, componentes, capas MapLibre).
+- IGEPN: https://www.igepn.edu.ec · CSV: https://www.igepn.edu.ec/portal/eventos/www/events.csv · Telegram: https://t.me/SismosVolcanesIGEPN
+- USGS: https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php · FCM: https://firebase.google.com/docs/cloud-messaging · MapLibre: https://maplibre.org
+
+---
+
+*Fin de la revisión 1. Cambios posteriores requieren actualizar §9.3 (sprints) y el Anexo C.*
