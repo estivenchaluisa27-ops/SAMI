@@ -1,0 +1,15 @@
+target/
+*.class
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+application-local.properties
+application-local.yml
+.env
+*.log
+.DS_Store
+Thumbs.db
+# Estado local en ejecucion (logs PID, etc.)
+.run/

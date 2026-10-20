@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SAMI — Sistema de Alerta y Monitoreo Inteligente</title>
+    <style>
+        :root {
+            --bg: #f5f5f7;
+            --card: rgba(255, 255, 255, 0.95);
+            --text: #1d1d1f;
+            --text-soft: #86868b;
+            --accent: #0071e3;
+            --accent-hover: #0077ed;
+            --border: #d2d2d7;
+            --field-bg: #f5f5f7;
+            --ok: #1d7a4d;
+            --ok-bg: #f0f7f3;
+            --error: #c62828;
+            --error-bg: #fdf3f3;
+            --row-border: #ececf0;
+            --radius: 16px;
+            --ease: cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.55)), url('assets/hero.jpg') no-repeat center center fixed;
+            background-size: cover;
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            letter-spacing: -0.01em;
+        }
+
+        .contenedor {
+            width: 100%;
+            max-width: 420px;
+            animation: fadeInUp 0.7s var(--ease);
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(14px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: var(--radius);
+            padding: 32px 36px;
+            margin-bottom: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.1);
+            -webkit-backdrop-filter: saturate(180%) blur(20px);
+            backdrop-filter: saturate(180%) blur(20px);
+            overflow: hidden;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .brand-logo {
+            max-width: 290px;
+            width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto;
+        }
+
+        .logo-saludo {
+            font-size: 1.6rem;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: var(--text);
+        }
+
+        .logo-saludo .hola { color: var(--text-soft); font-weight: 400; }
+
+        .sub {
+            color: var(--text-soft);
+            font-size: 0.85rem;
+            margin-top: 10px;
+            letter-spacing: 0.01em;
+            font-weight: 400;
+        }
+
+        .tabs {
+            position: relative;
+            display: flex;
+            background: rgba(0, 0, 0, 0.06);
+            border-radius: 12px;
+            padding: 4px;
+            margin-bottom: 26px;
+        }
+
+        .pill {
+            position: absolute;
+            top: 4px;
+            left: 4px;
+            width: calc(50% - 4px);
+            height: calc(100% - 8px);
+            background: #ffffff;
+            border-radius: 9px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.06);
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            z-index: 1;
+            transform: translateX(0);
+        }
+
+        .tabs.modo-registro .pill {
+            transform: translateX(100%);
+        }
+
+        .tab {
+            position: relative;
+            z-index: 2;
+            flex: 1;
+            padding: 10px 14px;
+            text-align: center;
+            border: none;
+            background: transparent;
+            color: var(--text-soft);
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-weight: 600;
+            font-family: inherit;
+            transition: color 0.3s ease;
+            user-select: none;
+        }
+
+        .tab:hover { color: var(--text); }
+        .tab.activo { color: var(--text); }
+
+        .slider-viewport {
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+            transition: height 0.4s var(--ease);
+        }
+
+        .slider-track {
+            display: flex;
+            width: 200%;
+            transition: transform 0.4s var(--ease);
+            will-change: transform;
+        }
+
+        .slider-track.modo-registro {
+            transform: translateX(-50%);
+        }
+
+        .slide-form {
+            width: 50%;
+            padding: 2px 4px;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            width: 100%;
+        }
+
+        .campo {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .campo::after {
+            content: "";
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 2px;
+            background: var(--accent);
+            border-radius: 1px;
+            transform: translateX(-50%);
+            transition: width 0.38s var(--ease);
+            z-index: 1;
+        }
+
+        .campo:focus-within::after { width: 100%; }
+
+        label {
+            font-size: 0.75rem;
+            color: var(--text-soft);
+            font-weight: 500;
+            letter-spacing: 0.02em;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid var(--border);
+            border-radius: 0;
+            padding: 9px 0;
+            color: var(--text);
+            font-size: 1rem;
+            font-family: inherit;
+            outline: none;
+            transition: border-color 0.3s ease;
+            position: relative;
+            z-index: 0;
+        }
+
+        input::placeholder { color: #c7c7cc; font-weight: 400; }
+
+        button {
+            font-family: inherit;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s var(--ease);
+        }
+
+        .btn-principal {
+            background: var(--accent);
+            color: #fff;
+            padding: 14px 20px;
+            border-radius: 980px;
+            font-size: 1rem;
+            font-weight: 500;
+            margin-top: 6px;
+            letter-spacing: 0.01em;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+            transition: transform 0.22s var(--ease),
+            box-shadow 0.3s ease,
+            background-color 0.3s ease,
+            opacity 0.3s ease;
+        }
+
+        .btn-principal:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 8px 22px rgba(0, 113, 227, 0.35), 0 2px 6px rgba(0, 0, 0, 0.06);
+        }
+
+        .btn-principal:active {
+            transform: scale(0.98);
+            box-shadow: 0 3px 10px rgba(0, 113, 227, 0.25);
+        }
+
+        .btn-principal.cargando {
+            cursor: default;
+            opacity: 0.88;
+            pointer-events: none;
+            transform: none;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255, 255, 255, 0.4);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+            margin-right: 8px;
+            position: relative;
+            top: -1px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .mensaje {
+            margin-top: 18px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 0.82rem;
+            font-weight: 500;
+            line-height: 1.45;
+            display: none;
+            opacity: 0;
+            transform: translateY(-8px);
+        }
+
+        .mensaje.ok,
+        .mensaje.error {
+            display: block;
+            animation: slideDownFade 0.34s var(--ease) forwards;
+        }
+
+        @keyframes slideDownFade {
+            from { opacity: 0; transform: translateY(-10px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .mensaje.ok    { background: var(--ok-bg);    color: var(--ok); }
+        .mensaje.error { background: var(--error-bg); color: var(--error); }
+
+        .perfil { display: none; opacity: 0; }
+
+        .perfil.visible {
+            display: block;
+            animation: slideUpFade 0.5s var(--ease) forwards;
+        }
+
+        .perfil.saliendo {
+            display: block;
+            animation: fadeDownOut 0.36s ease-out forwards;
+        }
+
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(28px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeDownOut {
+            from { opacity: 1; transform: translateY(0); }
+            to   { opacity: 0; transform: translateY(14px); }
+        }
+
+        .perfil-datos { margin-top: 8px; }
+
+        .fila {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 16px;
+            padding: 14px 0;
+            border-bottom: 1px solid var(--row-border);
+            opacity: 0;
+            transform: translateY(8px);
+            animation: filaIn 0.45s var(--ease) forwards;
+        }
+
+        .perfil.visible .fila:nth-child(1) { animation-delay: 0.08s; }
+        .perfil.visible .fila:nth-child(2) { animation-delay: 0.14s; }
+        .perfil.visible .fila:nth-child(3) { animation-delay: 0.20s; }
+        .perfil.visible .fila:nth-child(4) { animation-delay: 0.26s; }
+
+        @keyframes filaIn { to { opacity: 1; transform: translateY(0); } }
+
+        .fila:last-child { border-bottom: none; }
+
+        .etiqueta {
+            color: var(--text-soft);
+            font-size: 0.82rem;
+            font-weight: 400;
+            white-space: nowrap;
+        }
+
+        .valor {
+            color: var(--text);
+            font-size: 0.9rem;
+            font-weight: 500;
+            text-align: right;
+            word-break: break-all;
+        }
+
+        .token-titulo {
+            font-size: 0.7rem;
+            color: var(--text-soft);
+            margin-top: 26px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            font-weight: 600;
+        }
+
+        .token-box {
+            background: var(--field-bg);
+            border: 1px solid var(--row-border);
+            border-radius: 10px;
+            padding: 14px;
+            font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 0.72rem;
+            color: var(--text-soft);
+            word-break: break-all;
+            max-height: 110px;
+            overflow: auto;
+            line-height: 1.55;
+        }
+
+        .cerrar-sesion {
+            margin-top: 26px;
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 13px 20px;
+            border-radius: 980px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            width: 100%;
+            transition: background-color 0.25s ease,
+            transform 0.22s var(--ease),
+            box-shadow 0.25s ease,
+            border-color 0.25s ease;
+        }
+
+        .cerrar-sesion:hover {
+            background: var(--field-bg);
+            border-color: #c2c2c7;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .cerrar-sesion:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+
+        @media (max-width: 480px) {
+            body { padding: 16px; }
+            .card { padding: 28px 20px; }
+            .tabs { margin-bottom: 22px; }
+            .brand-logo { max-width: 230px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.01ms !important;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="contenedor">
+    <div class="card">
+        <div class="brand">
+            <img class="brand-logo" src="assets/logo-sami.png" alt="SAMI Logo">
+        </div>
+
+        <div class="tabs" id="tabs">
+            <span class="pill" aria-hidden="true"></span>
+            <button id="tab-login" class="tab activo" onclick="cambiarTab('login')">Iniciar sesión</button>
+            <button id="tab-registro" class="tab" onclick="cambiarTab('registro')">Registrarse</button>
+        </div>
+
+        <div class="slider-viewport" id="slider-viewport">
+            <div class="slider-track" id="slider-track">
+                <div class="slide-form">
+                    <form id="form-login" onsubmit="login(event)">
+                        <div class="campo">
+                            <label for="log-email">Email</label>
+                            <input id="log-email" type="email" required placeholder="ejemplo@uce.edu.ec" autocomplete="email">
+                        </div>
+                        <div class="campo">
+                            <label for="log-pass">Contraseña</label>
+                            <input id="log-pass" type="password" required placeholder="••••••" autocomplete="current-password">
+                        </div>
+                        <button type="submit" class="btn-principal">Iniciar sesión</button>
+                    </form>
+                </div>
+
+                <div class="slide-form">
+                    <form id="form-registro" onsubmit="registrar(event)">
+                        <div class="campo">
+                            <label for="reg-nombre">Nombre completo</label>
+                            <input id="reg-nombre" type="text" required minlength="2" maxlength="100" placeholder="Ej: José Vinueza" autocomplete="name">
+                        </div>
+                        <div class="campo">
+                            <label for="reg-email">Email</label>
+                            <input id="reg-email" type="email" required placeholder="ejemplo@uce.edu.ec" autocomplete="email">
+                        </div>
+                        <div class="campo">
+                            <label for="reg-pass">Contraseña (mínimo 6 caracteres)</label>
+                            <input id="reg-pass" type="password" required minlength="6" maxlength="50" placeholder="••••••" autocomplete="new-password">
+                        </div>
+                        <button type="submit" class="btn-principal">Crear cuenta</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="mensaje" class="mensaje"></div>
+    </div>
+
+    <div id="perfil" class="card perfil">
+        <div class="brand">
+            <h1 class="logo-saludo"><span class="hola">Hola,</span> <span id="perfil-nombre">-</span></h1>
+            <p class="sub">Has iniciado sesión correctamente</p>
+        </div>
+
+        <div class="perfil-datos">
+            <div class="fila"><span class="etiqueta">ID</span><span class="valor" id="perfil-id">-</span></div>
+            <div class="fila"><span class="etiqueta">Email</span><span class="valor" id="perfil-email">-</span></div>
+            <div class="fila"><span class="etiqueta">Rol</span><span class="valor" id="perfil-rol">-</span></div>
+            <div class="fila"><span class="etiqueta">Fecha de registro</span><span class="valor" id="perfil-fecha">-</span></div>
+        </div>
+
+        <p class="token-titulo">Token JWT</p>
+        <div id="perfil-token" class="token-box">-</div>
+
+        <button class="cerrar-sesion" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+</div>
+
+<script>
+    const API = "http://localhost:8082/api/auth";
+    let tokenJWT = null;
+
+    function actualizarAlturaViewport(tab) {
+        const formTarget = document.getElementById(tab === "login" ? "form-login" : "form-registro");
+        const viewport = document.getElementById("slider-viewport");
+        viewport.style.height = formTarget.offsetHeight + "px";
+    }
+
+    window.addEventListener("load", () => {
+        actualizarAlturaViewport("login");
+    });
+
+    window.addEventListener("resize", () => {
+        const esRegistro = document.getElementById("tabs").classList.contains("modo-registro");
+        actualizarAlturaViewport(esRegistro ? "registro" : "login");
+    });
+
+    function cambiarTab(tab) {
+        const tabs = document.getElementById("tabs");
+        const track = document.getElementById("slider-track");
+
+        if (tab === "registro") {
+            tabs.classList.add("modo-registro");
+            track.classList.add("modo-registro");
+        } else {
+            tabs.classList.remove("modo-registro");
+            track.classList.remove("modo-registro");
+        }
+
+        document.getElementById("tab-login").classList.toggle("activo", tab === "login");
+        document.getElementById("tab-registro").classList.toggle("activo", tab === "registro");
+
+        actualizarAlturaViewport(tab);
+        limpiarMensaje();
+    }
+
+    function mostrarMensaje(texto, tipo) {
+        const el = document.getElementById("mensaje");
+        el.textContent = texto;
+        el.className = "mensaje";
+        void el.offsetWidth;
+        el.className = "mensaje " + tipo;
+    }
+
+    function limpiarMensaje() {
+        const el = document.getElementById("mensaje");
+        el.className = "mensaje";
+        el.textContent = "";
+    }
+
+    function setCargando(btn, cargando, textoOriginal) {
+        if (cargando) {
+            btn.disabled = true;
+            btn.classList.add("cargando");
+            btn.innerHTML = '<span class="spinner" aria-hidden="true"></span>Procesando...';
+        } else {
+            btn.disabled = false;
+            btn.classList.remove("cargando");
+            if (typeof textoOriginal !== "undefined") {
+                btn.innerHTML = textoOriginal;
+            }
+        }
+    }
+
+    async function registrar(e) {
+        e.preventDefault();
+        limpiarMensaje();
+        const form = document.getElementById("form-registro");
+        const btn = form.querySelector("button[type=submit]");
+        const textoOriginal = btn.innerHTML;
+        setCargando(btn, true);
+
+        const body = {
+            nombre: document.getElementById("reg-nombre").value,
+            email: document.getElementById("reg-email").value,
+            password: document.getElementById("reg-pass").value
+        };
+        try {
+            const r = await fetch(API + "/registro", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+            if (!r.ok) {
+                const err = await r.json().catch(() => ({}));
+                const msg = err.message || err.error || ("Error " + r.status);
+                mostrarMensaje("No se pudo registrar: " + msg, "error");
+                return;
+            }
+            const data = await r.json();
+            mostrarMensaje("Cuenta creada para " + data.email + ". Ahora inicia sesión.", "ok");
+            form.reset();
+            setTimeout(() => cambiarTab("login"), 1500);
+        } catch (err) {
+            mostrarMensaje("Error de red: " + err.message, "error");
+        } finally {
+            setCargando(btn, false, textoOriginal);
+        }
+    }
+
+    async function login(e) {
+        e.preventDefault();
+        limpiarMensaje();
+        const form = document.getElementById("form-login");
+        const btn = form.querySelector("button[type=submit]");
+        const textoOriginal = btn.innerHTML;
+        setCargando(btn, true);
+
+        const body = {
+            email: document.getElementById("log-email").value,
+            password: document.getElementById("log-pass").value
+        };
+        try {
+            const r = await fetch(API + "/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+            if (!r.ok) {
+                mostrarMensaje("Credenciales inválidas. Verifica tu email y contraseña.", "error");
+                return;
+            }
+            const data = await r.json();
+            tokenJWT = data.token;
+
+            // Guardar el JWT en el navegador para que el mapa lo pueda leer
+            localStorage.setItem("sami_jwt", data.token);
+            localStorage.setItem("sami_usuario", JSON.stringify(data.usuario));
+
+            mostrarMensaje("¡Bienvenido! Redirigiendo al mapa...", "ok");
+
+            // Redirigir al mapa inmediatamente después de 800ms sin mostrar perfil
+            setTimeout(() => { window.location.href = "mapa-backend.html"; }, 800);
+        } catch (err) {
+            mostrarMensaje("Error de red: " + err.message, "error");
+        } finally {
+            setCargando(btn, false, textoOriginal);
+        }
+    }
+
+    function mostrarPerfil(u, token) {
+        document.getElementById("perfil-nombre").textContent = u.nombre;
+        document.getElementById("perfil-id").textContent = u.id;
+        document.getElementById("perfil-email").textContent = u.email;
+        document.getElementById("perfil-rol").textContent = u.rol;
+        const fecha = u.fechaRegistro ? new Date(u.fechaRegistro).toLocaleString("es-EC") : "-";
+        document.getElementById("perfil-fecha").textContent = fecha;
+        document.getElementById("perfil-token").textContent = token;
+        const perfil = document.getElementById("perfil");
+        perfil.classList.remove("saliendo");
+        perfil.classList.add("visible");
+    }
+
+    function cerrarSesion() {
+        localStorage.removeItem("sami_jwt");
+        localStorage.removeItem("sami_usuario");
+        tokenJWT = null;
+        const perfil = document.getElementById("perfil");
+        perfil.classList.remove("visible");
+        perfil.classList.add("saliendo");
+        setTimeout(() => {
+            perfil.classList.remove("saliendo");
+        }, 380);
+        document.getElementById("log-pass").value = "";
+        mostrarMensaje("Sesión cerrada.", "ok");
+    }
+</script>
+</body>
+</html>
