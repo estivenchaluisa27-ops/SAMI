@@ -5,6 +5,7 @@ import { REFRESCO_MS } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
 import { mostrarError, ocultarDetalle, ocultarPanelMovil, mostrarDetalle, configurarPanelFlotante } from "./paneles.js";
+import { bucketAntiguedad } from "./semaphore.js";
 
 // =====================================================
 // VERIFICACIÓN DE SESIÓN (JWT)
@@ -84,7 +85,7 @@ async function cargarSismos(mapa) {
                 features: sismos.map(s => ({
                     type: "Feature",
                     geometry: { type: "Point", coordinates: [s.lng, s.lat] },
-                    properties: { id: s.id, mag: s.mag, clase: s.clase, lugar: s.lugar, profundidad: s.profundidad, tiempo: s.tiempo }
+                    properties: { id: s.id, mag: s.mag, clase: s.clase, lugar: s.lugar, profundidad: s.profundidad, tiempo: s.tiempo, antiguedad: bucketAntiguedad(s.tiempo) }
                 }))
             });
         }

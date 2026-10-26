@@ -1,12 +1,21 @@
 // =====================================================
 // SEMÁFORO POR MAGNITUD (M2: el color significa magnitud)
 // =====================================================
-import { MAG_ROJO, MAG_NARANJA, UNA_HORA } from "./config.js";
+import { MAG_ROJO, MAG_NARANJA, UNA_HORA, UN_DIA } from "./config.js";
 
 export function clasePorMagnitud(mag) {
     if (mag >= MAG_ROJO) return "rojo";
     if (mag >= MAG_NARANJA) return "naranja";
     return "verde";
+}
+
+// (M3) Clasifica por antigüedad: 0 = ≤1h, 1 = ≤24h, 2 = >24h.
+// Función pura: solo clasificación, sin DOM ni MapLibre.
+export function bucketAntiguedad(tiempoMs, ahoraMs = Date.now()) {
+    const edad = ahoraMs - tiempoMs;
+    if (edad <= UNA_HORA) return 0;
+    if (edad <= UN_DIA) return 1;
+    return 2;
 }
 
 export function riesgoReplicas(magnitud, tiempoMs) {

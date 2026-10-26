@@ -1,7 +1,12 @@
 // =====================================================
 // MAPA: estilo, capas, interacción y giro automático
 // =====================================================
-import { COLOR, ZOOM_MAXIMO, ZOOM_MAX_NOMBRES, VELOCIDAD_GIRO, ZOOM_PARAR_GIRO } from "./config.js";
+import {
+    COLOR, ZOOM_MAXIMO, ZOOM_MAX_NOMBRES, VELOCIDAD_GIRO, ZOOM_PARAR_GIRO,
+    OPACIDAD_RECIENTE, OPACIDAD_DIA, OPACIDAD_PASADO,
+    OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
+    OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO
+} from "./config.js";
 
 const vacioFC = () => ({ type: "FeatureCollection", features: [] });
 
@@ -31,6 +36,11 @@ const ORDEN_CAPA = [
 ];
 
 const COLOR_POR_CLASE = ["match", ["get", "clase"], "rojo", COLOR.rojo, "naranja", COLOR.naranja, COLOR.verde];
+
+// (M3) Transparencia por antigüedad: 'antiguedad' es 0 (≤1h), 1 (≤24h), 2 (>24h)
+const OPACIDAD_POR_EDAD = ["step", ["get", "antiguedad"], OPACIDAD_RECIENTE, 1, OPACIDAD_DIA, 2, OPACIDAD_PASADO];
+const OPACIDAD_STROKE_EDAD = ["step", ["get", "antiguedad"], OPACIDAD_STROKE_RECIENTE, 1, OPACIDAD_STROKE_DIA, 2, OPACIDAD_STROKE_PASADO];
+const OPACIDAD_HALO_EDAD = ["step", ["get", "antiguedad"], OPACIDAD_HALO_RECIENTE, 1, OPACIDAD_HALO_DIA, 2, OPACIDAD_HALO_PASADO];
 
 const ESTILO = {
     version: 8,
@@ -66,7 +76,7 @@ const ESTILO = {
             layout: { "circle-sort-key": ORDEN_CAPA },
             paint: {
                 "circle-color": COLOR_POR_CLASE,
-                "circle-opacity": 0.25,
+                "circle-opacity": OPACIDAD_HALO_EDAD,
                 "circle-blur": 1.0,
                 "circle-radius": expRadio(2.2, 0)
             }
@@ -79,7 +89,8 @@ const ESTILO = {
                 "circle-radius": expRadio(1, 0),
                 "circle-stroke-color": "#ffffff",
                 "circle-stroke-width": 1.5,
-                "circle-stroke-opacity": 0.9
+                "circle-opacity": OPACIDAD_POR_EDAD,
+                "circle-stroke-opacity": OPACIDAD_STROKE_EDAD
             }
         },
         {
