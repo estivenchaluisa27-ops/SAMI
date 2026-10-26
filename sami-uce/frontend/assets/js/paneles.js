@@ -1,5 +1,5 @@
 // =====================================================
-// PANELES: toast, errores, tarjeta de detalle y panel móvil
+// PANELES: toast, errores, tarjeta de detalle y botón flotante
 // =====================================================
 import { riesgoReplicas } from "./semaphore.js";
 
@@ -36,6 +36,32 @@ export function formatoHora(tiempoMs) {
     });
 }
 
+// =====================================================
+// PANEL COLAPSABLE (botón flotante abajo-derecha)
+// =====================================================
+function panelExpandido() {
+    return document.getElementById("esquina").classList.contains("expandido");
+}
+
+export function expandirPanel(expandido) {
+    document.getElementById("esquina").classList.toggle("expandido", expandido);
+    document.getElementById("btn-flotante").setAttribute("aria-expanded", String(expandido));
+}
+
+// mapa.js lo invoca al abrir la tarjeta en móvil: colapsa el panel
+export function ocultarPanelMovil() {
+    if (!esMovil()) return;
+    expandirPanel(false);
+}
+
+export function configurarPanelFlotante() {
+    // En móvil el panel arranca colapsado (solo botón flotante)
+    if (esMovil()) expandirPanel(false);
+    document.getElementById("btn-flotante").addEventListener("click", () => {
+        expandirPanel(!panelExpandido());
+    });
+}
+
 // Rellena la tarjeta #detalle y la muestra (parte DOM de "seleccionar")
 export function mostrarDetalle(s) {
     document.getElementById("d-mag").textContent = Number(s.mag).toFixed(1);
@@ -49,33 +75,10 @@ export function mostrarDetalle(s) {
     elRiesgo.textContent = riesgo.charAt(0).toUpperCase() + riesgo.slice(1);
     elRiesgo.className = "riesgo " + riesgo;
 
-    const panel = document.getElementById("panel");
-    const hoja = document.getElementById("detalle");
-    if (esMovil()) panel.classList.remove("abierto");
-    hoja.classList.add("visible");
-    document.documentElement.style.setProperty("--alto-hoja", (esMovil() ? hoja.offsetHeight : 0) + "px");
+    document.getElementById("detalle").classList.add("visible");
 }
 
 // Oculta la tarjeta #detalle (la parte del mapa se maneja en mapa.js)
 export function ocultarDetalle() {
-    const hoja = document.getElementById("detalle");
-    hoja.classList.remove("visible");
-    document.documentElement.style.setProperty("--alto-hoja", "0px");
-}
-
-export function ocultarPanelMovil() {
-    if (!esMovil()) return;
-    document.getElementById("panel").classList.remove("abierto");
-}
-
-// Toggle del panel en móvil; cierra la tarjeta si el panel se abre encima
-export function configurarPanelMovil(alCerrarTarjeta) {
-    const panel = document.getElementById("panel");
-    const hoja = document.getElementById("detalle");
-    document.querySelector("#panel .cabecera").addEventListener("click", () => {
-        if (!esMovil()) return;
-        const abierto = panel.classList.toggle("abierto");
-        document.getElementById("btn-panel").setAttribute("aria-expanded", String(abierto));
-        if (abierto && hoja.classList.contains("visible")) alCerrarTarjeta();
-    });
+    document.getElementById("detalle").classList.remove("visible");
 }

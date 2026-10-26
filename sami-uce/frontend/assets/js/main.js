@@ -4,7 +4,7 @@
 import { REFRESCO_MS } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
-import { mostrarError, ocultarDetalle, ocultarPanelMovil, mostrarDetalle, configurarPanelMovil } from "./paneles.js";
+import { mostrarError, ocultarDetalle, ocultarPanelMovil, mostrarDetalle, configurarPanelFlotante } from "./paneles.js";
 
 // =====================================================
 // VERIFICACIÓN DE SESIÓN (JWT)
@@ -37,7 +37,7 @@ function cerrarSesionMapa() {
 document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSesionMapa);
 
 // =====================================================
-// ORQUESTACIÓN: mapa + datos + leyenda
+// ORQUESTACIÓN: mapa + datos
 // =====================================================
 try {
     const ui = iniciarMapa("globo", {
@@ -50,7 +50,7 @@ try {
         ocultarPanelMovil
     });
 
-    configurarPanelMovil(ui.cerrarTarjeta);
+    configurarPanelFlotante();
     document.getElementById("btn-cerrar").addEventListener("click", ui.cerrarTarjeta);
     // Hook de verificación (sondas de prueba; no afecta comportamiento)
     window.__sami = { mapa: ui.mapa };
@@ -63,15 +63,6 @@ async function cargarSismos(mapa) {
     const estado = document.getElementById("estado");
     try {
         const { sismos, fuente } = await obtenerSismos();
-
-        const cuenta = { rojo: 0, naranja: 0, verde: 0 };
-        sismos.forEach(s => cuenta[s.clase]++);
-        document.getElementById("cuenta-rojo").textContent = cuenta.rojo;
-        document.getElementById("cuenta-naranja").textContent = cuenta.naranja;
-        document.getElementById("cuenta-verde").textContent = cuenta.verde;
-        document.getElementById("mini-rojo").textContent = cuenta.rojo;
-        document.getElementById("mini-naranja").textContent = cuenta.naranja;
-        document.getElementById("mini-verde").textContent = cuenta.verde;
 
         const hora = new Date().toLocaleTimeString("es-EC", { timeZone: "America/Guayaquil" });
         estado.textContent = sismos.length + " sismos cargados. Actualizado a las " + hora + ". Fuente: " + fuente + ".";

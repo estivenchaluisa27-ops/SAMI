@@ -69,17 +69,71 @@
             background-color: rgba(255, 255, 255, 0.08) !important;
         }
 
-        #panel {
+        /* --- ESQUINA INFERIOR DERECHA: botón flotante + panel + tarjeta --- */
+        #esquina {
             position: fixed;
-            top: max(16px, env(safe-area-inset-top));
-            left: 16px;
+            right: max(16px, env(safe-area-inset-right));
+            bottom: max(16px, env(safe-area-inset-bottom));
+            max-height: calc(100vh - max(16px, env(safe-area-inset-bottom)) - 16px);
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            justify-content: flex-end;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        #btn-flotante {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--borde);
+            border-radius: 14px;
+            color: var(--texto);
+            font-family: inherit;
+            font-size: 0.9rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        #btn-flotante .chevron {
+            font-size: 0.8rem;
+            color: var(--texto-suave);
+            transition: transform 0.2s;
+        }
+
+        #esquina.expandido #btn-flotante .chevron {
+            transform: rotate(180deg);
+        }
+
+        #esquina.expandido #btn-flotante .etiqueta {
+            display: none;
+        }
+
+        #btn-flotante:focus-visible {
+            outline: 2px solid var(--texto);
+        }
+
+        #panel {
             width: min(320px, calc(100vw - 32px));
             padding: 16px 18px;
             background: var(--panel);
             backdrop-filter: blur(10px);
             border: 1px solid var(--borde);
             border-radius: 14px;
-            z-index: 5;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+            display: none;
+        }
+
+        #esquina.expandido #panel {
+            display: block;
+            min-height: 0;
+            overflow-y: auto;
         }
 
         #panel h1 {
@@ -92,48 +146,6 @@
             margin-top: 2px;
             font-size: 0.8rem;
             color: var(--texto-suave);
-        }
-
-        .leyenda {
-            margin-top: 14px;
-            display: grid;
-            gap: 8px;
-        }
-
-        .leyenda-fila {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 0.85rem;
-        }
-
-        .punto {
-            width: 11px;
-            height: 11px;
-            border-radius: 50%;
-            flex: none;
-        }
-
-        .punto.rojo {
-            background: var(--rojo);
-            box-shadow: 0 0 10px var(--rojo);
-        }
-
-        .punto.naranja {
-            background: var(--naranja);
-        }
-
-        .punto.verde {
-            background: var(--verde);
-        }
-
-        .leyenda-fila .nombre {
-            flex: 1;
-        }
-
-        .leyenda-fila .cantidad {
-            font-variant-numeric: tabular-nums;
-            font-weight: 700;
         }
 
         #estado {
@@ -153,16 +165,12 @@
         }
 
         #detalle {
-            position: fixed;
-            right: 16px;
-            bottom: max(40px, env(safe-area-inset-bottom));
             width: min(340px, calc(100vw - 32px));
             padding: 18px;
             background: var(--panel);
             backdrop-filter: blur(12px);
             border: 1px solid var(--borde);
             border-radius: 14px;
-            z-index: 10;
             display: none;
             box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
         }
@@ -313,24 +321,6 @@
             line-height: 1.4;
         }
 
-        :root {
-            --alto-hoja: 0px;
-        }
-
-        #panel .cabecera {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        #panel .mini {
-            display: none;
-        }
-
-        #btn-panel {
-            display: none;
-        }
-
         #detalle .fila-sup {
             display: block;
         }
@@ -387,82 +377,35 @@
                 display: none;
             }
 
-            #panel {
-                top: max(8px, env(safe-area-inset-top));
-                left: 8px;
-                right: 8px;
-                width: auto;
-                padding: 8px 12px;
-                border-radius: 14px;
+            #esquina {
+                right: max(8px, env(safe-area-inset-right));
+                bottom: max(8px, env(safe-area-inset-bottom));
+                gap: 8px;
             }
 
-            #panel .cabecera {
-                cursor: pointer;
+            #panel {
+                width: calc(100vw - 16px);
+                padding: 8px 12px;
+                border-radius: 14px;
             }
 
             #panel h1 {
                 font-size: 1.1rem;
             }
 
-            #panel .mini {
-                display: flex;
-                gap: 12px;
-                margin-left: auto;
-                font-size: 0.9rem;
-                font-weight: 700;
-                font-variant-numeric: tabular-nums;
-            }
-
-            #panel .mini span {
-                display: inline-flex;
-                align-items: center;
-                gap: 5px;
-            }
-
-            #panel .mini .punto {
-                width: 10px;
-                height: 10px;
-            }
-
-            #btn-panel {
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                width: 40px;
-                height: 40px;
-                margin: -4px -6px -4px 0;
-                border: none;
-                background: transparent;
-                color: var(--texto-suave);
-                font-size: 1.1rem;
-                border-radius: 10px;
-                cursor: pointer;
-            }
-
-            #btn-panel:focus-visible {
-                outline: 2px solid var(--texto);
+            #btn-flotante {
+                padding: 6px 12px;
+                font-size: 0.85rem;
             }
 
             #panel-detalle {
-                display: none;
                 max-height: 52vh;
                 overflow-y: auto;
                 margin-top: 8px;
             }
 
-            #panel.abierto #panel-detalle {
-                display: block;
-            }
-
-            #panel.abierto #btn-panel {
-                transform: rotate(180deg);
-            }
-
             #detalle {
-                left: 8px;
-                right: 8px;
-                width: auto;
-                bottom: max(8px, env(safe-area-inset-bottom));
+                width: calc(100vw - 16px);
                 padding: 10px 14px 12px;
                 max-height: 42vh;
                 overflow-y: auto;
@@ -510,7 +453,7 @@
             }
 
             #credito {
-                bottom: calc(max(6px, env(safe-area-inset-bottom)) + var(--alto-hoja));
+                bottom: max(6px, env(safe-area-inset-bottom));
                 font-size: 9px;
             }
         }
@@ -520,51 +463,31 @@
 <body>
     <div id="globo"></div>
 
-    <section id="panel" aria-label="Resumen de sismos">
-        <div class="cabecera">
+    <div id="esquina">
+        <button id="btn-flotante" aria-expanded="true" aria-controls="panel"
+            aria-label="Mostrar u ocultar el panel de información">
+            <span class="etiqueta">SAMI</span><span class="chevron" aria-hidden="true">&#9662;</span>
+        </button>
+
+        <section id="panel" aria-label="Resumen de sismos">
             <h1>SAMI</h1>
-            <div class="mini" aria-label="Sismos recientes">
-                <span><i class="punto rojo"></i><b id="mini-rojo">0</b></span>
-                <span><i class="punto naranja"></i><b id="mini-naranja">0</b></span>
-                <span><i class="punto verde"></i><b id="mini-verde">0</b></span>
-            </div>
-            <button id="btn-panel" aria-expanded="false" aria-label="Mostrar u ocultar información">&#9662;</button>
-        </div>
-        <div id="panel-detalle">
-            <p class="subtitulo">Sistema de Alerta y Monitoreo Inteligente</p>
+            <div id="panel-detalle">
+                <p class="subtitulo">Sistema de Alerta y Monitoreo Inteligente</p>
 
-            <div class="leyenda">
-                <div class="leyenda-fila">
-                    <span class="punto rojo"></span>
-                    <span class="nombre">Ahora (última hora)</span>
-                    <span class="cantidad" id="cuenta-rojo">0</span>
-                </div>
-                <div class="leyenda-fila">
-                    <span class="punto naranja"></span>
-                    <span class="nombre">Últimas 24 horas</span>
-                    <span class="cantidad" id="cuenta-naranja">0</span>
-                </div>
-                <div class="leyenda-fila">
-                    <span class="punto verde"></span>
-                    <span class="nombre">Pasados (última semana)</span>
-                    <span class="cantidad" id="cuenta-verde">0</span>
+                <p id="estado">Iniciando motor 3D...</p>
+                <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
+                    color para ver la información del sismo. Cuanto más grande el punto, mayor la magnitud.</p>
+
+                <!-- Info de Usuario + Botón Cerrar Sesión -->
+                <div id="user-info">
+                    <div class="saludo">Hola, <span id="user-nombre">-</span></div>
+                    <div class="rol">Rol: <span id="user-rol">-</span></div>
+                    <button id="btn-cerrar-sesion">Cerrar sesión</button>
                 </div>
             </div>
+        </section>
 
-            <p id="estado">Iniciando motor 3D...</p>
-            <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
-                color para ver la información del sismo. Cuanto más grande el punto, mayor la magnitud.</p>
-            
-            <!-- SECCIÓN NUEVA: Info de Usuario + Botón Cerrar Sesión -->
-            <div id="user-info">
-                <div class="saludo">Hola, <span id="user-nombre">-</span></div>
-                <div class="rol">Rol: <span id="user-rol">-</span></div>
-                <button id="btn-cerrar-sesion">Cerrar sesión</button>
-            </div>
-        </div>
-    </section>
-
-    <aside id="detalle" aria-live="polite">
+        <aside id="detalle" aria-live="polite">
         <button class="cerrar" id="btn-cerrar" aria-label="Cerrar detalle">&times;</button>
         <div class="fila-sup">
             <div class="magnitud"><strong id="d-mag">-</strong><span>magnitud</span></div>
@@ -582,7 +505,8 @@
         </dl>
         <p class="nota">Dato preliminar de USGS. El riesgo de réplicas es una estimación orientativa según magnitud y
             tiempo transcurrido. Para información oficial en Ecuador consulta al IGEPN.</p>
-    </aside>
+        </aside>
+    </div>
 
     <div id="aviso">Datos preliminares de USGS. Información oficial en Ecuador: IGEPN.</div>
     <div id="toast"></div>
