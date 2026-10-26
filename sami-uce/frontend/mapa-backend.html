@@ -436,6 +436,103 @@
             transform: translateY(-1px);
         }
 
+        /* --- M4: MARCADOR DEL USUARIO (núcleo blanco, borde rojo suave) --- */
+        .marcador-usuario {
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        .marcador-usuario .nucleo {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid rgba(255, 65, 54, 0.55);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Alerta activa: 3 saltos rápidos y luego pulso constante mientras dure la onda */
+        .marcador-usuario.alerta .nucleo {
+            animation:
+                salto-alerta 0.4s ease-in-out 3,
+                pulso-alerta 1.2s ease-in-out 1.2s infinite;
+        }
+
+        @keyframes salto-alerta {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-6px) scale(1.4); }
+        }
+
+        @keyframes pulso-alerta {
+            0%, 100% { transform: scale(1); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+            50% { transform: scale(1.5); box-shadow: 0 0 0 6px rgba(255, 65, 54, 0.25); }
+        }
+
+        /* --- M4: CONTROLES DE UBICACIÓN Y DEMO (estética de #btn-cerrar-sesion) --- */
+        #controles-ubicacion {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid var(--borde);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-accion {
+            width: 100%;
+            padding: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: rgba(255, 65, 54, 0.12);
+            border: 1px solid rgba(255, 65, 54, 0.35);
+            color: var(--rojo);
+            border-radius: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+
+        .btn-accion svg {
+            flex: none;
+            font-size: 1rem;
+        }
+
+        .btn-accion:hover {
+            background: rgba(255, 65, 54, 0.22);
+            transform: translateY(-1px);
+        }
+
+        .btn-accion:disabled {
+            opacity: 0.6;
+            cursor: wait;
+            transform: none;
+        }
+
+        .btn-accion:focus-visible {
+            outline: 2px solid var(--texto);
+        }
+
+        /* Modo "fijar con clic" activo (aria-pressed) */
+        #btn-fijar-clic[aria-pressed="true"] {
+            background: rgba(255, 159, 28, 0.18);
+            border-color: rgba(255, 159, 28, 0.45);
+            color: var(--naranja);
+        }
+
+        .nota-ondas {
+            font-size: 0.68rem;
+            color: var(--texto-suave);
+            line-height: 1.4;
+        }
+
         @media (max-width: 700px), (max-height: 520px) {
             #aviso {
                 display: none;
@@ -588,6 +685,15 @@
                     <div class="saludo">Hola, <span id="user-nombre">-</span></div>
                     <div class="rol">Rol: <span id="user-rol">-</span></div>
                     <button id="btn-cerrar-sesion">Cerrar sesión</button>
+                </div>
+
+                <!-- M4: ubicación del usuario + modo demo (SIMULACIÓN etiquetada) -->
+                <div id="controles-ubicacion">
+                    <button id="btn-mi-ubicacion" class="btn-accion"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h16v16H0z" fill="none"/><g fill="#f10d0d"><path d="M10.361 10.485C11.354 10.94 12 11.672 12 12.5c0 1.38-1.79 2.5-4 2.5s-4-1.12-4-2.5c0-.828.645-1.56 1.638-2.015l.267.354c.454.593.886 1.16 1.268 1.723a1 1 0 0 0 1.654 0a39 39 0 0 1 1.268-1.723z"/><path d="M8 1c2.4 0 4 1.572 4 3.929c0 2.058-1.83 4.117-3.36 6.176A26 26 0 0 0 8 12c-.418-.616-.89-1.232-1.361-1.849C5.309 8.411 4 6.67 4 4.93C4 2.572 5.6 1 8 1m0 1.964c-.53 0-1.039.208-1.414.576A1.95 1.95 0 0 0 6 4.929c0 .52.21 1.02.586 1.388c.375.369.884.576 1.414.576s1.039-.207 1.414-.576a1.94 1.94 0 0 0 0-2.776A2.02 2.02 0 0 0 8 2.964"/></g></svg>Usar mi ubicación</button>
+                    <button id="btn-fijar-clic" class="btn-accion" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4 4"/><path d="M6.5 1.2v1.6M6.5 10.2v1.6M1.2 6.5h1.6M10.2 6.5h1.6"/></svg>Fijar con clic</button>
+                    <button id="btn-probar-alerta" class="btn-accion"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M8 2L14.5 13.5H1.5L8 2z"/><path d="M8 6.5v3.2" stroke-linecap="round"/><circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none"/></svg>Probar alerta (SIMULACIÓN)</button>
+                    <p class="nota-ondas">La onda &laquo;en curso&raquo; es física real para eventos lejanos; para
+                        sismos cercanos es demostrativa. La prueba usa un evento simulado.</p>
                 </div>
             </div>
         </section>

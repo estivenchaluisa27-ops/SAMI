@@ -82,3 +82,35 @@ export function mostrarDetalle(s) {
 export function ocultarDetalle() {
     document.getElementById("detalle").classList.remove("visible");
 }
+
+// =====================================================
+// M4: CONTROLES DE UBICACIÓN Y MODO DEMO (dentro de #panel)
+// main.js aporta las acciones (orquestación); aquí solo DOM + toasts.
+// =====================================================
+export function configurarControlesUbicacion(acciones) {
+    const btnUbicacion = document.getElementById("btn-mi-ubicacion");
+    const btnFijar = document.getElementById("btn-fijar-clic");
+    const btnDemo = document.getElementById("btn-probar-alerta");
+
+    btnUbicacion.addEventListener("click", async () => {
+        btnUbicacion.disabled = true;
+        const u = await acciones.onUsarMiUbicacion();
+        btnUbicacion.disabled = false;
+        if (!u) {
+            toast("Permiso denegado. Activa 'Fijar con clic' y toca el mapa.");
+        }
+    });
+
+    btnFijar.addEventListener("click", () => {
+        const activo = acciones.onFijarClic();
+        btnFijar.setAttribute("aria-pressed", String(activo));
+    });
+
+    btnDemo.addEventListener("click", () => acciones.onProbarAlerta());
+}
+
+// Refleja el estado del modo "fijar con clic" en su botón (mapa.js desactiva
+// el modo por su cuenta tras el clic; main.js lo comunica por aquí).
+export function setBotonFijarClic(activo) {
+    document.getElementById("btn-fijar-clic").setAttribute("aria-pressed", String(activo));
+}

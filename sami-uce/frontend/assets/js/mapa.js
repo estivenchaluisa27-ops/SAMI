@@ -7,6 +7,7 @@ import {
     OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
     OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO
 } from "./config.js";
+import { fijarManual } from "./usuario.js";
 
 const vacioFC = () => ({ type: "FeatureCollection", features: [] });
 
@@ -65,12 +66,33 @@ const ESTILO = {
             maxzoom: ZOOM_MAX_NOMBRES
         },
         sismos: { type: "geojson", data: vacioFC() },
-        sel: { type: "geojson", data: vacioFC() }
+        sel: { type: "geojson", data: vacioFC() },
+        ondas: { type: "geojson", data: vacioFC() }
     },
     layers: [
         { id: "fondo", type: "background", paint: { "background-color": "#02060f" } },
         { id: "sat", type: "raster", source: "sat", paint: { "raster-fade-duration": 150 } },
         { id: "ref", type: "raster", source: "ref", paint: { "raster-fade-duration": 150, "raster-opacity": 0.95 } },
+        {
+            // (M4) Frentes de onda: donut entre los radios P y S.
+            // Onda real → línea blanca al 70%; onda demo → naranja (SIMULACIÓN,
+            // siempre distinguible). Relleno sutil para percibir la banda.
+            id: "ondas-relleno", type: "fill", source: "ondas",
+            paint: {
+                // Las etiquetas de "match" deben ser números o cadenas (no booleanos):
+                // properties.demo viaja como 1 (simulación) / 0 (real).
+                "fill-color": ["match", ["get", "demo"], 1, COLOR.naranja, "#ffffff"],
+                "fill-opacity": ["match", ["get", "demo"], 1, 0.10, 0.05]
+            }
+        },
+        {
+            id: "ondas-linea", type: "line", source: "ondas",
+            paint: {
+                "line-color": ["match", ["get", "demo"], 1, COLOR.naranja, "#ffffff"],
+                "line-width": 1.5,
+                "line-opacity": ["match", ["get", "demo"], 1, 0.85, 0.70]
+            }
+        },
         {
             id: "sismos-halo", type: "circle", source: "sismos",
             layout: { "circle-sort-key": ORDEN_CAPA },
@@ -105,7 +127,8 @@ const ESTILO = {
     ]
 };
 
-// hooks: { motorListo(), cargarSismos(), mostrarDetalle(seleccionado), ocultarDetalle(), ocultarPanelMovil() }
+// hooks: { motorListo(), cargarSismos(), mostrarDetalle(seleccionado), ocultarDetalle(), ocultarPanelMovil(),
+//          ubicacionFijada(lngLat), ondaActualizada() }
 export function iniciar(contenedorId, hooks) {
     const mapa = new maplibregl.Map({
         container: contenedorId,
@@ -124,6 +147,51 @@ export function iniciar(contenedorId, hooks) {
 
     let seleccionado = null;
     let girando = true;
+
+    // (M4) Marcador del usuario (capa visual viva en mapa.js; usuario.js
+    // solo persiste los datos). Elemento propio para poder animarlo.
+    let marcadorUsuario = null;
+    function crearMarcadorUsuario() {
+        const el = document.createElement("div");
+        el.className = "marcador-usuario";
+        const nucleo = document.createElement("div");
+        nucleo.className = "nucleo";
+        el.appendChild(nucleo);
+        return new maplibregl.Marker({ element: el }).setLngLat([0, 0]);
+    }
+
+    function setUsuario(coords) {
+        if (!coords) return;
+        if (!marcadorUsuario) {
+            marcadorUsuario = crearMarcadorUsuario();
+            marcadorUsuario.addTo(mapa);
+        }
+        marcadorUsuario.setLngLat([coords.lng, coords.lat]);
+    }
+
+    // Clase 'alerta' sobre el marcador: salto rápido + pulso constante
+    // mientras la onda atraviesa la posición (ver CSS en el HTML).
+    function setUsuarioAlerta(activa) {
+        if (!marcadorUsuario) return;
+        marcadorUsuario.getElement().classList.toggle("alerta", !!activa);
+    }
+
+    // (M4) Modo temporal: el próximo clic del mapa (que no caiga sobre un
+    // sismo) fija la ubicación manual. Se activa/desactiva por funciones
+    // exportadas (paneles.js alterna el estado del botón).
+    let modoFijarClic = false;
+    function activarModoFijarClic() {
+        modoFijarClic = !modoFijarClic;
+        mapa.getCanvas().style.cursor = modoFijarClic ? "crosshair" : "";
+        return modoFijarClic;
+    }
+
+    function setOndas(fc) {
+        const src = fuenteLista("ondas");
+        if (src) src.setData(fc);
+        // Aviso a main.js tras cada refresco de ondas (con los datos puestos).
+        if (typeof hooks.ondaActualizada === "function") hooks.ondaActualizada(fc);
+    }
 
     const panel = document.getElementById("panel");
     const hoja = document.getElementById("detalle");
@@ -159,6 +227,16 @@ export function iniciar(contenedorId, hooks) {
             [e.point.x + tol, e.point.y + tol]
         ];
         const fs = mapa.queryRenderedFeatures(bbox, { layers: ["sismos-punto"] });
+
+        // Modo "fijar con clic": solo actúa si el clic no cae sobre un sismo.
+        if (modoFijarClic && fs.length === 0) {
+            fijarManual(e.lngLat);
+            modoFijarClic = false;
+            mapa.getCanvas().style.cursor = "";
+            if (typeof hooks.ubicacionFijada === "function") hooks.ubicacionFijada({ lng: e.lngLat.lng, lat: e.lngLat.lat });
+            setUsuario(e.lngLat);
+            return;
+        }
 
         if (fs.length > 0) {
             seleccionar(masCercano(fs, e.point));
@@ -231,5 +309,5 @@ export function iniciar(contenedorId, hooks) {
         hooks.cargarSismos(mapa);
     });
 
-    return { mapa, cerrarTarjeta };
+    return { mapa, cerrarTarjeta, setOndas, setUsuario, setUsuarioAlerta, activarModoFijarClic };
 }

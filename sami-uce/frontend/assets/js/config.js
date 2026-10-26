@@ -31,3 +31,28 @@ export const OPACIDAD_HALO_PASADO = 0.08;
 // Referencia: MTU / Alaska Earthquake Center / USGS
 export const MAG_ROJO = 6.0;    // M ≥ 6.0  → rojo (fuerte)
 export const MAG_NARANJA = 4.0; // 4.0 ≤ M < 6.0 → naranja (moderado)
+
+// ============================================================
+// M4: ONDAS SÍSMICAS + UBICACIÓN DEL USUARIO
+// USGS no expone tiempos de llegada de ondas (includearrivals no
+// está implementado en fdsnws): el alcance se calcula client-side
+// con hora de origen + distancia, usando velocidades de corteza.
+// La latencia de publicación es de minutos: una onda "en curso" es
+// física real para eventos lejanos y grandes; para sismos cercanos
+// es demostrativa (el PO aprobó física real + modo demo etiquetado).
+// ============================================================
+export const V_P_KMS = 6.5;             // velocidad de onda P (corteza), km/s
+export const V_S_KMS = 3.5;             // velocidad de onda S (corteza), km/s
+export const MARGEN_ALERTA_KMS = 50;    // banda donde el frente S "pasa" por el usuario
+export const TICK_ONDAS_MS = 1000;      // frecuencia de actualización de ondas
+export const VERTICES_ANILLO = 64;      // resolución del anillo poligonal
+export const ANILLO_SUPERAR_KMS = 300;  // deja de dibujarse cuando el frente S supera al usuario por mucho
+export const KM_POR_GRADO = 111.32;     // longitud de 1° de arco sobre un meridiano
+export const R_TIERRA_KMS = 6371;       // radio terrestre medio (haversine: distancia = R·c, c en radianes)
+
+// Modo demo (SIMULACIÓN, siempre etiquetado)
+export const DEMO_ARRIBA_S = 20;        // s hasta la llegada simulada del frente S
+export const DEMO_MAGNITUD = 7.0;
+export const DEMO_DISTANCIA_GRADOS = 5; // epicentro demo a ~5° de arco (~550 km)
+export const DEMO_RUMBO_GRADOS = 135;   // hacia el sureste
+export const GPS_TIMEOUT_MS = 10000;    // timeout de navigator.geolocation
