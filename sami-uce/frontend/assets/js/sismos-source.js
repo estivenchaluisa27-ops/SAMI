@@ -2,7 +2,7 @@
 // FUENTE DE DATOS: backend primero, USGS como respaldo
 // =====================================================
 import { URL_API, URL_USGS } from "./config.js";
-import { clasificar } from "./semaphore.js";
+import { clasePorMagnitud } from "./semaphore.js";
 
 // Devuelve { sismos: [...], fuente: "nuestro servidor (MS1)" | "USGS directo" }
 export async function obtenerSismos() {
@@ -11,7 +11,7 @@ export async function obtenerSismos() {
         if (!r.ok) throw new Error("el backend respondió " + r.status);
         const d = await r.json();
         return {
-            sismos: d.sismos.map(s => ({ ...s, clase: clasificar(s.tiempo) })),
+            sismos: d.sismos.map(s => ({ ...s, clase: clasePorMagnitud(s.mag) })),
             fuente: "nuestro servidor (MS1)"
         };
     } catch (e) {
@@ -32,7 +32,7 @@ export async function obtenerSismos() {
                 mag: f.properties.mag,
                 lugar: f.properties.place || "Ubicación no disponible",
                 tiempo: f.properties.time,
-                clase: clasificar(f.properties.time)
+                clase: clasePorMagnitud(f.properties.mag)
             })),
         fuente: "USGS directo"
     };

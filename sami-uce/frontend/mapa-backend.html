@@ -304,6 +304,74 @@
             max-width: 70vw;
         }
 
+        /* --- TARJETA SUPERIOR IZQUIERDA: leyenda de magnitud (M2) --- */
+        #tarjeta-magnitud {
+            position: fixed;
+            top: 16px;
+            left: 16px;
+            max-width: 260px;
+            padding: 12px 14px;
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--borde);
+            border-radius: 14px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+
+        #tarjeta-magnitud h2 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+
+        #tarjeta-magnitud .fila {
+            margin-top: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.75rem;
+            line-height: 1.35;
+        }
+
+        #tarjeta-magnitud .punto {
+            flex: none;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        #tarjeta-magnitud .fila.mag-rojo .punto {
+            background: var(--rojo);
+        }
+
+        #tarjeta-magnitud .fila.mag-naranja .punto {
+            background: var(--naranja);
+        }
+
+        #tarjeta-magnitud .fila.mag-verde .punto {
+            background: var(--verde);
+        }
+
+        #tarjeta-magnitud .rango {
+            flex: none;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #tarjeta-magnitud .desc {
+            flex: 1;
+            color: var(--texto-suave);
+        }
+
+        #tarjeta-magnitud .cuenta {
+            flex: none;
+            min-width: 3ch;
+            text-align: right;
+            color: var(--texto-suave);
+            font-variant-numeric: tabular-nums;
+        }
+
         #error-js {
             position: fixed;
             top: 12px;
@@ -456,12 +524,49 @@
                 bottom: max(6px, env(safe-area-inset-bottom));
                 font-size: 9px;
             }
+
+            #tarjeta-magnitud {
+                top: 8px;
+                left: 8px;
+                max-width: calc(100vw - 16px);
+                padding: 8px 12px;
+            }
+
+            #tarjeta-magnitud h2 {
+                font-size: 1.1rem;
+            }
+
+            #tarjeta-magnitud .fila {
+                font-size: 0.7rem;
+            }
         }
     </style>
 </head>
 
 <body>
     <div id="globo"></div>
+
+    <aside id="tarjeta-magnitud" aria-label="Leyenda de colores por magnitud">
+        <h2>Magnitud</h2>
+        <div class="fila mag-rojo">
+            <span class="punto" aria-hidden="true"></span>
+            <span class="rango">M ≥ 6.0</span>
+            <span class="desc">Fuerte: daño potencial</span>
+            <span class="cuenta" id="cuenta-rojo">0</span>
+        </div>
+        <div class="fila mag-naranja">
+            <span class="punto" aria-hidden="true"></span>
+            <span class="rango">4.0 – 5.9</span>
+            <span class="desc">Moderado: sentido con daño leve</span>
+            <span class="cuenta" id="cuenta-naranja">0</span>
+        </div>
+        <div class="fila mag-verde">
+            <span class="punto" aria-hidden="true"></span>
+            <span class="rango">M &lt; 4.0</span>
+            <span class="desc">Leve: rara vez se siente o daña</span>
+            <span class="cuenta" id="cuenta-verde">0</span>
+        </div>
+    </aside>
 
     <div id="esquina">
         <button id="btn-flotante" aria-expanded="true" aria-controls="panel"

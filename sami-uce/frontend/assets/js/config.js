@@ -13,3 +13,8 @@ export const VELOCIDAD_GIRO = 3;
 export const ZOOM_PARAR_GIRO = 4;
 
 export const COLOR = { rojo: "#ff4136", naranja: "#ff9f1c", verde: "#2ecc71" };
+
+// Umbrales de magnitud para el semáforo por MAGNITUD (M2)
+// Referencia: MTU / Alaska Earthquake Center / USGS
+export const MAG_ROJO = 6.0;    // M ≥ 6.0  → rojo (fuerte)
+export const MAG_NARANJA = 4.0; // 4.0 ≤ M < 6.0 → naranja (moderado)

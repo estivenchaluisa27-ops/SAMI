@@ -1,12 +1,11 @@
 // =====================================================
-// SEMÁFORO POR RECENCIA (M0: sin cambios semánticos)
+// SEMÁFORO POR MAGNITUD (M2: el color significa magnitud)
 // =====================================================
-import { UNA_HORA, UN_DIA } from "./config.js";
+import { MAG_ROJO, MAG_NARANJA, UNA_HORA } from "./config.js";
 
-export function clasificar(tiempoMs) {
-    const edad = Date.now() - tiempoMs;
-    if (edad <= UNA_HORA) return "rojo";
-    if (edad <= UN_DIA) return "naranja";
+export function clasePorMagnitud(mag) {
+    if (mag >= MAG_ROJO) return "rojo";
+    if (mag >= MAG_NARANJA) return "naranja";
     return "verde";
 }
 

@@ -67,6 +67,16 @@ async function cargarSismos(mapa) {
         const hora = new Date().toLocaleTimeString("es-EC", { timeZone: "America/Guayaquil" });
         estado.textContent = sismos.length + " sismos cargados. Actualizado a las " + hora + ". Fuente: " + fuente + ".";
 
+        // Conteo por clase de MAGNITUD (M2: rojo/naranja/verde ya vienen de sismos-source)
+        const contadores = { rojo: 0, naranja: 0, verde: 0 };
+        for (const s of sismos) {
+            if (s.clase in contadores) contadores[s.clase]++;
+        }
+        for (const clase of Object.keys(contadores)) {
+            const el = document.getElementById("cuenta-" + clase);
+            if (el) el.textContent = String(contadores[clase]);
+        }
+
         const geo = mapa.getSource ? mapa.getSource("sismos") : null;
         if (geo) {
             geo.setData({
