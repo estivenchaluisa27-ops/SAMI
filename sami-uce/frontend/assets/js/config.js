@@ -47,6 +47,9 @@ export const MARGEN_ALERTA_KMS = 50;    // banda donde el frente S "pasa" por el
 export const TICK_ONDAS_MS = 1000;      // frecuencia de actualización de ondas
 export const VERTICES_ANILLO = 64;      // resolución del anillo poligonal
 export const ANILLO_SUPERAR_KMS = 300;  // deja de dibujarse cuando el frente S supera al usuario por mucho
+export const ALCANCE_ONDAS_KMS = 2000;  // solo se dibuja la onda de sismos con epicentro en este radio:
+                                        // más lejos, el frente tarda decenas de minutos y el anillo cubre
+                                        // medio globo (microsismos en Alaska pintaban el planeta entero)
 export const KM_POR_GRADO = 111.32;     // longitud de 1° de arco sobre un meridiano
 export const R_TIERRA_KMS = 6371;       // radio terrestre medio (haversine: distancia = R·c, c en radianes)
 
@@ -56,3 +59,25 @@ export const DEMO_MAGNITUD = 7.0;
 export const DEMO_DISTANCIA_GRADOS = 5; // epicentro demo a ~5° de arco (~550 km)
 export const DEMO_RUMBO_GRADOS = 135;   // hacia el sureste
 export const GPS_TIMEOUT_MS = 10000;    // timeout de navigator.geolocation
+
+// ============================================================
+// M5: ALCANCE SÍSMICO (intensidad MMI) + SIMULADOR
+// Modelo: Allen, Wald & Worden (2012), "Intensity attenuation for
+// active crustal regions", J. Seismology 16:409-433 — el mismo IPE
+// que usa USGS ShakeMap. Versión con distancia hipocentral (Rhypo),
+// coeficientes verificados contra OpenQuake (AllenEtAl2012Rhypo).
+// MMI(M,R) = c0 + c1·M + c2·ln(√(R²+r_m²)) + [R>50: c4·ln(R/50)]
+// r_m = m1 + m2·e^(M−5); R en km, logaritmos naturales.
+// Rango calibrado: Mw 5.0-7.9, MMI II-X (corteza activa).
+// ============================================================
+export const COEF_ALLEN2012 = { c0: 2.085, c1: 1.428, c2: -1.402, c4: 0.078, m1: -0.209, m2: 2.042 };
+export const MAG_MAX_ALLEN = 7.9;       // saturar M arriba (tope del rango calibrado)
+export const MAG_MIN_MODELO = 5.0;      // bajo el rango calibrado no se publican zonas (el IPE sobreestima M pequeña)
+export const MAG_MIN_ANILLOS = 4.0;     // microsismos no pintan zonas de intensidad
+export const UMBRALES_MMI = [7, 6, 5, 4, 2]; // VII muy fuerte → II sentido (orden interior→exterior)
+export const RECIENTE_ALCANCE_MS = UNA_HORA; // solo sismos "ocurriendo ahora" (≤1 h)
+export const TOL_INVERSION_KM = 0.05;   // precisión de la bisección de radios isosistas
+export const R_HIPO_MAX_KM = 6000;      // cota superior de la bisección (M7.9 se siente hasta ~4200 km)
+export const COLOR_MMI = { 7: "#ff4136", 6: "#ff7b1c", 5: "#ff9f1c", 4: "#ffd166", 2: "#8fbf9f" };
+export const SIM_MAG_DEFECTO = 7.0;
+export const SIM_PROF_DEFECTO = 10;

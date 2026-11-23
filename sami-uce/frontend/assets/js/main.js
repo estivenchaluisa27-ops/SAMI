@@ -1,12 +1,13 @@
 // =====================================================
 // PUNTO DE ENTRADA: sesión (JWT) + orquestación
 // =====================================================
-import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_MAGNITUD, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS } from "./config.js";
+import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
-import { mostrarError, ocultarDetalle, ocultarPanelMovil, mostrarDetalle, configurarPanelFlotante, configurarControlesUbicacion, setBotonFijarClic, toast } from "./paneles.js";
+import { mostrarError, ocultarDetalle as ocultarDetallePanel, ocultarPanelMovil, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarPanelFlotante, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
 import { bucketAntiguedad } from "./semaphore.js";
-import { distanciaKm, estadoOnda, anillosGeoJSON } from "./waves.js";
+import { distanciaKm, estadoOnda, anillosGeoJSON, ondaRelevante } from "./waves.js";
+import { anillosAlcanceGeoJSON, radiosDeAlcance, mmiEnUsuario } from "./alcance.js";
 import { obtenerUbicacion, leerUbicacionGuardada } from "./usuario.js";
 
 // =====================================================
@@ -45,15 +46,36 @@ document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSes
 let sismosActuales = [];      // últimos sismos cargados (fuente real)
 let ubicacion = null;         // {lng, lat, fuente} o null
 let eventoDemo = null;        // evento sintético {id:'demo', ...} o null
+let eventoSeleccionado = null; // sismo abierto en la tarjeta de detalle (M5: ETA por tick)
+let epicentroSim = null;      // epicentro fijado con clic para el simulador
 const avisados = new Set();   // ids de eventos cuyo paso del frente S ya avisó
 let uiMapa = null;            // accesos del mapa ({setOndas, setUsuario, ...})
+
+// Eventos cuyas ondas se visualizan: durante la SIMULACIÓN solo el evento de
+// prueba (las ondas reales de otros sismos no deben aparecer a la vez), y
+// fuera de ella los sismos reales que estén ocurriendo en la región.
+function eventosConOndas() {
+    return eventoDemo ? [eventoDemo] : sismosActuales;
+}
+
+// (M5) Zonas de alcance MMI: anillos ESTÁTICOS (no por tick). Se recalculan
+// al cargar sismos, al cambiar la ubicación y al activar/expirar la simulación.
+function actualizarAlcance() {
+    if (!uiMapa) return;
+    const fc = anillosAlcanceGeoJSON(eventosConOndas(), ubicacion, Date.now());
+    uiMapa.setAlcance(fc);
+    numZonas = fc.features.length;
+    setLeyendaVisible(numZonas > 0);
+}
+
+let numZonas = 0;
 
 // Un evento (real o demo) atraviesa al usuario ahora mismo.
 function hayAlertaActiva() {
     if (!ubicacion) return false;
     const ahora = Date.now();
-    const eventos = eventoDemo ? [...sismosActuales, eventoDemo] : sismosActuales;
-    return eventos.some(ev => estadoOnda(ev, ubicacion, ahora).pasoUsuarioS);
+    return eventosConOndas().some(ev =>
+        ondaRelevante(ev, ubicacion, ahora) && estadoOnda(ev, ubicacion, ahora).pasoUsuarioS);
 }
 
 // Tick de ondas: refresca anillos, avisa el paso del frente S y expira el demo.
@@ -64,17 +86,21 @@ function tickOndas() {
     // Expiración del demo: el frente S lo superó de largo → fuera de la lista y de los avisados
     if (eventoDemo && ubicacion) {
         const est = estadoOnda(eventoDemo, ubicacion, ahora);
-        if (est.radioS > est.distKm + ANILLO_SUPERAR_KMS) {
+        if (est.frenteHipoS > est.distHipoKm + ANILLO_SUPERAR_KMS) {
             eventoDemo = null;
             avisados.delete("demo");
+            actualizarAlcance();
+            limpiarResultadosSim();
+            setSimActivo(false);
         }
     }
 
-    const eventos = eventoDemo ? [...sismosActuales, eventoDemo] : sismosActuales;
+    const eventos = eventosConOndas();
     uiMapa.setOndas(anillosGeoJSON(eventos, ubicacion, ahora));
 
     if (ubicacion) {
         for (const ev of eventos) {
+            if (!ondaRelevante(ev, ubicacion, ahora)) continue;
             const est = estadoOnda(ev, ubicacion, ahora);
             if (est.pasoUsuarioS && !avisados.has(ev.id)) {
                 avisados.add(ev.id);
@@ -90,42 +116,90 @@ function tickOndas() {
     }
 
     uiMapa.setUsuarioAlerta(hayAlertaActiva());
+
+    // (M5) ETA de la onda S del sismo abierto en la tarjeta de detalle
+    if (eventoSeleccionado) {
+        actualizarEtaDetalle(ubicacion ? estadoOnda(eventoSeleccionado, ubicacion, ahora).etaUsuarioS : null);
+    }
+    // (M5) ETA de la simulación en curso (panel de resultados)
+    if (eventoDemo && ubicacion) {
+        actualizarEtaSim(estadoOnda(eventoDemo, ubicacion, ahora).etaUsuarioS);
+    }
 }
 
 async function iniciarUbicacion() {
     ubicacion = await obtenerUbicacion();
-    if (ubicacion && uiMapa) uiMapa.setUsuario(ubicacion);
+    // Devuelve la ubicación (o null): paneles.js usa el valor para avisar del
+    // permiso denegado, y sin retorno el aviso salía incluso con éxito.
+    if (ubicacion && uiMapa) uiMapa.setUsuario(ubicacion, { centrar: true });
+    actualizarAlcance();
+    return ubicacion;
 }
 
-// Modo demo: evento sintético a ~5° hacia el sureste (~550 km), con el
-// origen retrocalculado para que el frente S llegue en DEMO_ARRIBA_S.
-// Siempre etiquetado como SIMULACIÓN; vive aparte de los sismos reales.
-function activarDemo() {
-    if (!ubicacion) {
-        toast("Primero ubícate: usa 'Usar mi ubicación' o 'Fijar con clic'.");
-        return;
-    }
+// Epicentro por defecto del simulador: ~5° al sureste del usuario (~550 km).
+// Desplazamiento geodésico aprox: dLat = d·cos(rumbo), dLng = d·sin(rumbo)/cos(lat)
+function epicentroCercano() {
     const rad = Math.PI / 180;
     const rumbo = DEMO_RUMBO_GRADOS * rad;
-    // Desplazamiento geodésico aprox: dLat = d·cos(rumbo)/R, dLng = d·sin(rumbo)/(R·cos(lat))
-    const epicentroDemo = {
+    return {
         lng: ubicacion.lng + DEMO_DISTANCIA_GRADOS * Math.sin(rumbo) / Math.max(0.01, Math.cos(ubicacion.lat * rad)),
         lat: ubicacion.lat + DEMO_DISTANCIA_GRADOS * Math.cos(rumbo)
     };
-    const distKm = distanciaKm(ubicacion, epicentroDemo);
+}
+
+// (M5) Simulador: evento sintético con magnitud/profundidad/epicentro elegidos.
+// Siempre etiquetado SIMULACIÓN; vive aparte de los sismos reales. Origen
+// retrocalculado para que el frente S llegue en DEMO_ARRIBA_S segundos
+// (la onda recorre la distancia hipocentral, no la epicentral).
+function activarSimulacion({ mag, prof, epicentro }) {
+    if (!ubicacion) {
+        toast("Primero ubícate: usa 'Usar mi ubicación' o 'Fijar con clic'.");
+        return false;
+    }
+    const m = Math.min(9, Math.max(3, Number(mag) || SIM_MAG_DEFECTO));
+    const p = Math.min(700, Math.max(0, Number(prof) || 0));
+    const epi = epicentro || epicentroCercano();
+    const distKm = distanciaKm(ubicacion, epi);
     eventoDemo = {
         id: "demo",
         demo: true,
-        mag: DEMO_MAGNITUD,
-        lng: epicentroDemo.lng,
-        lat: epicentroDemo.lat,
-        profundidad: 10,
+        mag: m,
+        lng: epi.lng,
+        lat: epi.lat,
+        profundidad: p,
         lugar: "Evento de prueba (SIMULACIÓN)",
-        // Origen retrocalculado: llegada del frente S en DEMO_ARRIBA_S segundos
-        tiempo: Date.now() - ((distKm / V_S_KMS) - DEMO_ARRIBA_S) * 1000
+        tiempo: Date.now() - ((Math.hypot(distKm, p) / V_S_KMS) - DEMO_ARRIBA_S) * 1000
     };
     avisados.delete("demo");
+    actualizarAlcance();
+
+    const mmi = mmiEnUsuario(eventoDemo, ubicacion);
+    mostrarResultadosSim({
+        mag: m,
+        prof: p,
+        saturado: m > MAG_MAX_ALLEN,
+        zonas: radiosDeAlcance(eventoDemo),
+        mmiTexto: mmi == null ? "—" : (mmi < 2 ? "no sentido (< II)" : "MMI " + mmi.toFixed(1)),
+        etaSeg: estadoOnda(eventoDemo, ubicacion, Date.now()).etaUsuarioS
+    });
+    setSimActivo(true);
     tickOndas();
+    return true;
+}
+
+function detenerSimulacion() {
+    eventoDemo = null;
+    avisados.delete("demo");
+    actualizarAlcance();
+    limpiarResultadosSim();
+    setSimActivo(false);
+    tickOndas();
+}
+
+// Botón M4 "Probar alerta": simulación con valores por defecto
+// (mantiene el contrato de window.__sami.demo).
+function activarDemo() {
+    activarSimulacion({ mag: SIM_MAG_DEFECTO, prof: SIM_PROF_DEFECTO });
 }
 
 // Estado para sondas de verificación (window.__sami.ondas)
@@ -136,14 +210,25 @@ function obtenerEstado() {
         alertaActiva: hayAlertaActiva(),
         demoActivo: !!eventoDemo,
         distKmDemo: null,
-        radioS: null
+        radioS: null,
+        etaUsuarioS: null
     };
     if (ubicacion && eventoDemo) {
         const est = estadoOnda(eventoDemo, ubicacion, Date.now());
         estado.distKmDemo = est.distKm;
         estado.radioS = est.radioS;
+        estado.etaUsuarioS = est.etaUsuarioS;
     }
     return estado;
+}
+
+// Sonda de alcance (M5): zonas dibujadas + MMI estimada en el usuario
+function obtenerAlcance() {
+    const ev = eventoDemo || eventoSeleccionado;
+    return {
+        numZonas,
+        mmiUsuario: ev && ubicacion ? mmiEnUsuario(ev, ubicacion) : null
+    };
 }
 
 let numAnillos = 0;
@@ -157,14 +242,34 @@ try {
             document.getElementById("estado").textContent = "Motor listo. Cargando sismos...";
         },
         cargarSismos: arrancarCarga,
-        mostrarDetalle,
-        ocultarDetalle,
+        mostrarDetalle(sel) {
+            eventoSeleccionado = sel;
+            const radios = radiosDeAlcance(sel);
+            const sentido = radios.length ? radios[radios.length - 1] : null;
+            const mmi = ubicacion ? mmiEnUsuario(sel, ubicacion) : null;
+            mostrarDetallePanel(sel, {
+                alcanceTexto: sentido ? Math.round(sentido.radioEpiKm) + " km (hasta II)" : "No estimado (M < 5.0)",
+                mmiTexto: mmi == null ? "Fija tu ubicación" : (mmi < 2 ? "No sentido (< II)" : "MMI " + mmi.toFixed(1)),
+                etaSeg: ubicacion ? estadoOnda(sel, ubicacion, Date.now()).etaUsuarioS : null
+            });
+        },
+        ocultarDetalle() {
+            eventoSeleccionado = null;
+            ocultarDetallePanel();
+        },
         ocultarPanelMovil,
         // (M4) El clic manual del mapa fijó la ubicación: sincronizar estado
         ubicacionFijada(lngLat) {
             ubicacion = { lng: lngLat.lng, lat: lngLat.lat, fuente: "manual" };
             setBotonFijarClic(false);
+            actualizarAlcance();
             toast("Ubicación fijada manualmente en el mapa.");
+        },
+        // (M5) El clic del mapa fijó el epicentro del simulador
+        epicentroFijado(coords) {
+            epicentroSim = coords;
+            setBotonFijarEpicentro(false);
+            toast("SIMULACIÓN: epicentro fijado. Pulsa 'Simular'.");
         },
         ondaActualizada(fc) {
             // Nº de anillos visibles, para la sonda de verificación
@@ -179,6 +284,7 @@ try {
     if (guardada) {
         ubicacion = guardada;
         uiMapa.setUsuario(guardada);
+        actualizarAlcance();
     }
     configurarPanelFlotante();
     configurarControlesUbicacion({
@@ -186,12 +292,25 @@ try {
         onFijarClic: ui.activarModoFijarClic,
         onProbarAlerta: activarDemo
     });
+    configurarSimulador({
+        onSimular({ mag, prof, modo }) {
+            if (modo === "clic" && !epicentroSim) {
+                toast("SIMULACIÓN: primero fija el epicentro con 'Fijar epicentro con clic'.");
+                return;
+            }
+            activarSimulacion({ mag, prof, epicentro: modo === "clic" ? epicentroSim : null });
+        },
+        onDetener: detenerSimulacion,
+        onFijarEpicentro: () => ui.activarModoFijarClic("epicentro")
+    });
     document.getElementById("btn-cerrar").addEventListener("click", ui.cerrarTarjeta);
     // Hook de verificación (sondas de prueba; no afecta comportamiento)
     window.__sami = {
         mapa: ui.mapa,
         demo: activarDemo,
-        ondas: obtenerEstado
+        ondas: obtenerEstado,
+        simular: activarSimulacion,
+        alcance: obtenerAlcance
     };
 } catch (e) {
     console.error(e);
@@ -228,6 +347,7 @@ async function cargarSismos(mapa) {
                 }))
             });
         }
+        actualizarAlcance();
     } catch (error) {
         console.error(error);
         estado.textContent = "Error al actualizar sismos. Se reintentará automáticamente.";

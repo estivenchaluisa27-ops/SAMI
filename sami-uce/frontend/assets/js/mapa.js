@@ -5,7 +5,8 @@ import {
     COLOR, ZOOM_MAXIMO, ZOOM_MAX_NOMBRES, VELOCIDAD_GIRO, ZOOM_PARAR_GIRO,
     OPACIDAD_RECIENTE, OPACIDAD_DIA, OPACIDAD_PASADO,
     OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
-    OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO
+    OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO,
+    COLOR_MMI
 } from "./config.js";
 import { fijarManual } from "./usuario.js";
 
@@ -67,12 +68,46 @@ const ESTILO = {
         },
         sismos: { type: "geojson", data: vacioFC() },
         sel: { type: "geojson", data: vacioFC() },
-        ondas: { type: "geojson", data: vacioFC() }
+        ondas: { type: "geojson", data: vacioFC() },
+        alcance: { type: "geojson", data: vacioFC() }
     },
     layers: [
         { id: "fondo", type: "background", paint: { "background-color": "#02060f" } },
         { id: "sat", type: "raster", source: "sat", paint: { "raster-fade-duration": 150 } },
         { id: "ref", type: "raster", source: "ref", paint: { "raster-fade-duration": 150, "raster-opacity": 0.95 } },
+        {
+            // (M5) Zonas de alcance por intensidad MMI (Allen et al. 2012):
+            // disco/donuts concéntricos desde el epicentro. Van DEBAJO de las
+            // ondas y los puntos para no taparlos. 'mmi' viaja como número.
+            id: "alcance-relleno", type: "fill", source: "alcance",
+            paint: {
+                "fill-color": ["match", ["get", "mmi"],
+                    7, COLOR_MMI[7], 6, COLOR_MMI[6], 5, COLOR_MMI[5], 4, COLOR_MMI[4], COLOR_MMI[2]],
+                "fill-opacity": ["match", ["get", "mmi"], 7, 0.16, 6, 0.14, 5, 0.12, 4, 0.09, 0.06]
+            }
+        },
+        {
+            id: "alcance-linea", type: "line", source: "alcance",
+            filter: ["==", ["get", "demo"], 0],
+            paint: {
+                "line-color": ["match", ["get", "mmi"],
+                    7, COLOR_MMI[7], 6, COLOR_MMI[6], 5, COLOR_MMI[5], 4, COLOR_MMI[4], COLOR_MMI[2]],
+                "line-width": 1,
+                "line-opacity": 0.5
+            }
+        },
+        {
+            // SIMULACIÓN: borde blanco discontinuo, siempre distinguible.
+            // line-dasharray no admite expresiones: capa propia con filtro.
+            id: "alcance-linea-demo", type: "line", source: "alcance",
+            filter: ["==", ["get", "demo"], 1],
+            paint: {
+                "line-color": "#ffffff",
+                "line-width": 1.2,
+                "line-opacity": 0.8,
+                "line-dasharray": [2, 2]
+            }
+        },
         {
             // (M4) Frentes de onda: donut entre los radios P y S.
             // Onda real → línea blanca al 70%; onda demo → naranja (SIMULACIÓN,
@@ -150,23 +185,39 @@ export function iniciar(contenedorId, hooks) {
 
     // (M4) Marcador del usuario (capa visual viva en mapa.js; usuario.js
     // solo persiste los datos). Elemento propio para poder animarlo.
+    // El SVG lleva width/height explícitos: sin atributos (y sin tamaño en
+    // CSS) el icono se dibujaba a 0×0 y el marcador quedaba invisible.
+    const SVG_MARCADOR = '<svg viewBox="0 0 24 32" width="24" height="32" aria-hidden="true" focusable="false">' +
+        '<path d="M12 2.2c-4.6 0-8.3 3.7-8.3 8.3 0 6 8.3 17.8 8.3 17.8s8.3-11.8 8.3-17.8c0-4.6-3.7-8.3-8.3-8.3z" ' +
+        'fill="#ffffff" stroke="rgba(255,65,54,0.85)" stroke-width="1.6" stroke-linejoin="round"/>' +
+        '<circle cx="12" cy="10.5" r="3.3" fill="#ff4136"/></svg>';
+
     let marcadorUsuario = null;
     function crearMarcadorUsuario() {
         const el = document.createElement("div");
         el.className = "marcador-usuario";
-        const nucleo = document.createElement("div");
-        nucleo.className = "nucleo";
-        el.appendChild(nucleo);
-        return new maplibregl.Marker({ element: el }).setLngLat([0, 0]);
+        el.innerHTML = SVG_MARCADOR;
+        // anchor "bottom": la punta del pin cae sobre la coordenada exacta
+        return new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([0, 0]);
     }
 
-    function setUsuario(coords) {
+    // 'centrar' lleva la vista a la ubicación: en el globo, tu ciudad puede
+    // estar en la cara oculta y el marcador no se ve hasta girar.
+    function setUsuario(coords, opciones = {}) {
         if (!coords) return;
         if (!marcadorUsuario) {
             marcadorUsuario = crearMarcadorUsuario();
             marcadorUsuario.addTo(mapa);
         }
         marcadorUsuario.setLngLat([coords.lng, coords.lat]);
+        if (opciones.centrar) {
+            detenerGiro();
+            mapa.easeTo({
+                center: [coords.lng, coords.lat],
+                zoom: Math.max(mapa.getZoom(), 3.5),
+                duration: 1200
+            });
+        }
     }
 
     // Clase 'alerta' sobre el marcador: salto rápido + pulso constante
@@ -176,12 +227,19 @@ export function iniciar(contenedorId, hooks) {
         marcadorUsuario.getElement().classList.toggle("alerta", !!activa);
     }
 
-    // (M4) Modo temporal: el próximo clic del mapa (que no caiga sobre un
-    // sismo) fija la ubicación manual. Se activa/desactiva por funciones
-    // exportadas (paneles.js alterna el estado del botón).
+    // (M4/M5) Modo temporal: el próximo clic del mapa (que no caiga sobre un
+    // sismo) fija la ubicación manual o el epicentro del simulador.
+    // objetivo: "usuario" (por defecto) | "epicentro". Mismo objetivo alterna;
+    // objetivo distinto cambia el destino del clic.
     let modoFijarClic = false;
-    function activarModoFijarClic() {
-        modoFijarClic = !modoFijarClic;
+    let objetivoFijar = "usuario";
+    function activarModoFijarClic(objetivo = "usuario") {
+        if (modoFijarClic && objetivo === objetivoFijar) {
+            modoFijarClic = false;
+        } else {
+            modoFijarClic = true;
+            objetivoFijar = objetivo;
+        }
         mapa.getCanvas().style.cursor = modoFijarClic ? "crosshair" : "";
         return modoFijarClic;
     }
@@ -191,6 +249,11 @@ export function iniciar(contenedorId, hooks) {
         if (src) src.setData(fc);
         // Aviso a main.js tras cada refresco de ondas (con los datos puestos).
         if (typeof hooks.ondaActualizada === "function") hooks.ondaActualizada(fc);
+    }
+
+    function setAlcance(fc) {
+        const src = fuenteLista("alcance");
+        if (src) src.setData(fc);
     }
 
     const panel = document.getElementById("panel");
@@ -230,11 +293,16 @@ export function iniciar(contenedorId, hooks) {
 
         // Modo "fijar con clic": solo actúa si el clic no cae sobre un sismo.
         if (modoFijarClic && fs.length === 0) {
-            fijarManual(e.lngLat);
             modoFijarClic = false;
             mapa.getCanvas().style.cursor = "";
-            if (typeof hooks.ubicacionFijada === "function") hooks.ubicacionFijada({ lng: e.lngLat.lng, lat: e.lngLat.lat });
-            setUsuario(e.lngLat);
+            const coords = { lng: e.lngLat.lng, lat: e.lngLat.lat };
+            if (objetivoFijar === "epicentro") {
+                if (typeof hooks.epicentroFijado === "function") hooks.epicentroFijado(coords);
+            } else {
+                fijarManual(e.lngLat);
+                if (typeof hooks.ubicacionFijada === "function") hooks.ubicacionFijada(coords);
+                setUsuario(e.lngLat);
+            }
             return;
         }
 
@@ -309,5 +377,5 @@ export function iniciar(contenedorId, hooks) {
         hooks.cargarSismos(mapa);
     });
 
-    return { mapa, cerrarTarjeta, setOndas, setUsuario, setUsuarioAlerta, activarModoFijarClic };
+    return { mapa, cerrarTarjeta, setOndas, setAlcance, setUsuario, setUsuarioAlerta, activarModoFijarClic };
 }

@@ -62,8 +62,9 @@ export function configurarPanelFlotante() {
     });
 }
 
-// Rellena la tarjeta #detalle y la muestra (parte DOM de "seleccionar")
-export function mostrarDetalle(s) {
+// Rellena la tarjeta #detalle y la muestra (parte DOM de "seleccionar").
+// extra (M5): textos ya formateados por main.js + ETA inicial de la onda S.
+export function mostrarDetalle(s, extra = {}) {
     document.getElementById("d-mag").textContent = Number(s.mag).toFixed(1);
     document.getElementById("d-lugar").textContent = s.lugar;
     document.getElementById("d-prof").textContent = Number(s.profundidad).toFixed(1) + " km";
@@ -75,12 +76,29 @@ export function mostrarDetalle(s) {
     elRiesgo.textContent = riesgo.charAt(0).toUpperCase() + riesgo.slice(1);
     elRiesgo.className = "riesgo " + riesgo;
 
+    document.getElementById("d-alcance").textContent = extra.alcanceTexto || "—";
+    document.getElementById("d-mmi-usuario").textContent = extra.mmiTexto || "—";
+    actualizarEtaDetalle(extra.etaSeg);
+
     document.getElementById("detalle").classList.add("visible");
+}
+
+// (M5) Cuenta regresiva de la onda S hacia el usuario (tick de 1 s).
+// seg > 0 → aún no llega; seg ≤ 0 → ya pasó; null → sin ubicación.
+export function actualizarEtaDetalle(seg) {
+    const el = document.getElementById("d-eta");
+    if (seg == null) { el.textContent = "—"; return; }
+    el.textContent = seg > 0 ? "Llega en " + Math.ceil(seg) + " s" : "Ya pasó";
 }
 
 // Oculta la tarjeta #detalle (la parte del mapa se maneja en mapa.js)
 export function ocultarDetalle() {
     document.getElementById("detalle").classList.remove("visible");
+}
+
+// (M5) Leyenda de intensidad MMI: visible solo cuando hay zonas dibujadas
+export function setLeyendaVisible(visible) {
+    document.getElementById("leyenda-mmi").classList.toggle("visible", !!visible);
 }
 
 // =====================================================
@@ -113,4 +131,108 @@ export function configurarControlesUbicacion(acciones) {
 // el modo por su cuenta tras el clic; main.js lo comunica por aquí).
 export function setBotonFijarClic(activo) {
     document.getElementById("btn-fijar-clic").setAttribute("aria-pressed", String(activo));
+}
+
+// =====================================================
+// M5: SIMULADOR DE ESCENARIOS (dentro de #panel)
+// main.js aporta la lógica; aquí solo DOM + formato.
+// =====================================================
+export function configurarSimulador(acciones) {
+    const mag = document.getElementById("sim-mag");
+    const magNum = document.getElementById("sim-mag-num");
+    const prof = document.getElementById("sim-prof");
+    const profNum = document.getElementById("sim-prof-num");
+    const modo = document.getElementById("sim-modo");
+    const btnFijarEpi = document.getElementById("btn-fijar-epicentro");
+
+    // Deslizador ↔ campo numérico sincronizados (con clamp al rango)
+    function sincronizar(rango, numero, decimales) {
+        rango.addEventListener("input", () => { numero.value = Number(rango.value).toFixed(decimales); });
+        numero.addEventListener("change", () => {
+            const v = Math.min(Number(numero.max), Math.max(Number(numero.min), Number(numero.value) || Number(numero.min)));
+            numero.value = v.toFixed(decimales);
+            rango.value = String(v);
+        });
+    }
+    sincronizar(mag, magNum, 1);
+    sincronizar(prof, profNum, 0);
+
+    modo.addEventListener("change", () => {
+        btnFijarEpi.hidden = modo.value !== "clic";
+    });
+
+    btnFijarEpi.addEventListener("click", () => {
+        const activo = acciones.onFijarEpicentro();
+        btnFijarEpi.setAttribute("aria-pressed", String(activo));
+    });
+
+    document.getElementById("btn-simular").addEventListener("click", () => {
+        acciones.onSimular({ mag: Number(magNum.value), prof: Number(profNum.value), modo: modo.value });
+    });
+    document.getElementById("btn-detener-sim").addEventListener("click", () => acciones.onDetener());
+}
+
+export function setBotonFijarEpicentro(activo) {
+    document.getElementById("btn-fijar-epicentro").setAttribute("aria-pressed", String(activo));
+}
+
+export function setSimActivo(activo) {
+    document.getElementById("btn-detener-sim").hidden = !activo;
+}
+
+// datos: {mag, prof, saturado, zonas:[{etiqueta, radioEpiKm}], mmiTexto, etaSeg}
+export function mostrarResultadosSim(datos) {
+    const cont = document.getElementById("sim-resultados");
+    cont.textContent = "";
+
+    const titulo = document.createElement("strong");
+    titulo.textContent = "SIMULACIÓN M" + datos.mag.toFixed(1) + " a " + Math.round(datos.prof) + " km";
+    cont.appendChild(titulo);
+
+    if (datos.zonas.length > 0) {
+        const tabla = document.createElement("table");
+        const cab = tabla.createTHead().insertRow();
+        for (const t of ["Intensidad", "Radio (km)"]) {
+            const th = document.createElement("th");
+            th.textContent = t;
+            cab.appendChild(th);
+        }
+        const cuerpo = tabla.createTBody();
+        for (const z of datos.zonas) {
+            const fila = cuerpo.insertRow();
+            fila.insertCell().textContent = z.etiqueta;
+            fila.insertCell().textContent = String(Math.round(z.radioEpiKm));
+        }
+        cont.appendChild(tabla);
+    } else {
+        const p = document.createElement("p");
+        p.textContent = "Sin zonas de intensidad estimadas (M < 5.0 o sismo muy profundo).";
+        cont.appendChild(p);
+    }
+
+    const mmi = document.createElement("p");
+    mmi.textContent = "En tu ubicación: " + datos.mmiTexto;
+    cont.appendChild(mmi);
+
+    const eta = document.createElement("p");
+    eta.id = "sim-eta";
+    cont.appendChild(eta);
+    actualizarEtaSim(datos.etaSeg);
+
+    if (datos.saturado) {
+        const nota = document.createElement("p");
+        nota.className = "sim-nota";
+        nota.textContent = "Magnitud saturada a 7.9 (tope del rango calibrado del modelo).";
+        cont.appendChild(nota);
+    }
+}
+
+export function actualizarEtaSim(seg) {
+    const el = document.getElementById("sim-eta");
+    if (!el) return;
+    el.textContent = "Onda S: " + (seg == null ? "—" : seg > 0 ? "llega en " + Math.ceil(seg) + " s" : "ya pasó");
+}
+
+export function limpiarResultadosSim() {
+    document.getElementById("sim-resultados").textContent = "";
 }
