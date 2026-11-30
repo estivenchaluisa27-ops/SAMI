@@ -499,24 +499,24 @@
         <div class="leyenda">
             <div class="leyenda-fila">
                 <span class="punto rojo"></span>
-                <span class="nombre">Ahora (última hora)</span>
+                <span class="nombre">Crítico (M ≥ 6.0)</span>
                 <span class="cantidad" id="cuenta-rojo">0</span>
             </div>
             <div class="leyenda-fila">
                 <span class="punto naranja"></span>
-                <span class="nombre">Últimas 24 horas</span>
+                <span class="nombre">Moderado (M 4.0–5.9)</span>
                 <span class="cantidad" id="cuenta-naranja">0</span>
             </div>
             <div class="leyenda-fila">
                 <span class="punto verde"></span>
-                <span class="nombre">Pasados (última semana)</span>
+                <span class="nombre">Menor (M &lt; 4.0)</span>
                 <span class="cantidad" id="cuenta-verde">0</span>
             </div>
         </div>
 
         <p id="estado">Iniciando motor 3D...</p>
         <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
-            color para ver la información del sismo. Cuanto más grande el punto, mayor la magnitud.</p>
+            color para ver la información del sismo. El color indica la magnitud (rojo = más grave), el tamaño del punto refuerza la magnitud y la opacidad indica la antigüedad.</p>
         </div>
     </section>
 
@@ -577,10 +577,11 @@
         const COLOR = { rojo: "#ff4136", naranja: "#ff9f1c", verde: "#2ecc71" };
         const vacioFC = () => ({ type: "FeatureCollection", features: [] });
 
-        function clasificar(tiempoMs) {
-            const edad = Date.now() - tiempoMs;
-            if (edad <= UNA_HORA) return "rojo";
-            if (edad <= UN_DIA) return "naranja";
+        // Semáforo por MAGNITUD (no por antigüedad): rojo = más grave.
+        // La antigüedad se comunica con opacidad, nunca con color.
+        function clasificar(mag) {
+            if (mag >= 6.0) return "rojo";
+            if (mag >= 4.0) return "naranja";
             return "verde";
         }
 
@@ -629,7 +630,7 @@
             ];
         }
 
-        // Orden de dibujo: primero los recientes (rojo > naranja > verde) y dentro de cada color, el más fuerte arriba
+        // Orden de dibujo: primero los más graves (rojo > naranja > verde) y dentro de cada color, el de mayor magnitud arriba
         const ORDEN_CAPA = [
             "+",
             ["match", ["get", "clase"], "rojo", 20, "naranja", 10, 0],
@@ -860,7 +861,7 @@
                             mag: f.properties.mag,
                             lugar: f.properties.place || "Ubicación no disponible",
                             tiempo: f.properties.time,
-                            clase: clasificar(f.properties.time)
+                            clase: clasificar(f.properties.mag)
                         }));
 
                     const cuenta = { rojo: 0, naranja: 0, verde: 0 };

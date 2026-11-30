@@ -16,7 +16,7 @@ Cómo leer: §4 (RF) y §5 (RNF) son el contrato; §6-§8 son la solución técn
 
 **Qué NO es SAMI.** No es un sistema de alerta temprana (EEW), no detecta sismos propios, no predice, y **no promete "10 segundos"**: las fuentes oficiales (IGEPN/USGS) publican minutos después de un sismo; el techo es físico, no tecnológico (ver `EVALUACION-SAMI.md` §5.1). Prometer velocidad imposible mata la credibilidad ante el primer sismo real.
 
-**Estado del consenso:** las decisiones D1-D8 (Anexo C) reflejan las recomendaciones de la evaluación rev. 4. Las marcadas *propuesta* requieren ratificación del equipo; las marcadas *pendiente sílabo* dependen de las herramientas obligatorias de la materia.
+**Estado del consenso:** las decisiones D1-D9 (Anexo C) reflejan las recomendaciones de la evaluación rev. 4 y el seguimiento posterior. Las marcadas *propuesta* requieren ratificación del equipo; las marcadas *pendiente sílabo* dependen de las herramientas obligatorias de la materia.
 
 ---
 
@@ -51,6 +51,8 @@ Este documento especifica **qué** se construirá (RF), **con qué calidad** (RN
 2. `docs/EVALUACION-SAMI.md` rev. 4 — verificación free-tier, estudio competitivo, UI/UX, riesgos, recomendaciones.
 3. Prototipos funcionales: `mapa-movil.html` (móvil, 927 líneas) y `Plan/mapa-mejorado.html` (escritorio).
 4. USGS Earthquake API (GeoJSON, sin key) · IGEPN CSV `portal/eventos/www/events.csv` (indocumentado) · Firebase FCM · MapLibre GL JS v5.
+5. Confluence público del proyecto: [11 - Arquitectura](https://uce-sami.atlassian.net/wiki/external/MDNhMWMyZjBkNTFiNGNkMTg4OWJiMjdjYmU0NzE1MGI) · [12 - Decisiones (ADR)](https://uce-sami.atlassian.net/wiki/external/ZTFjNzBjZTI0YjQ0NDFkZmJlZDkxM2ZmMDI2Zjc4NmI).
+6. Diseño UI público: [Figma — SAMI UCE (Diseño UI)](https://www.figma.com/design/MNegEmwWz9h01d81VMUdYH/SAMI---UCE--Dise%C3%B1o-UI-?m=auto&t=QzyyIm3PS2yHKVm0-1).
 
 ### 2.5 Supuestos y restricciones
 
@@ -62,7 +64,7 @@ Este documento especifica **qué** se construirá (RF), **con qué calidad** (RN
 | S4 | No hay GPU disponible: Stable Diffusion <10 s es inviable en free-tier | Fuerza infografía SVG/Canvas |
 | S5 | IGEPN no tiene API documentada; el CSV es indocumentado y sus términos de "Descarga de Datos" (uso no lucrativo, no redistribuir, citar) exigen confirmación escrita antes de republicar en producción | Adapter con contrato + fallback USGS |
 | S6 | USGS publica sismos en minutos; IGEPN publica preliminares ~3 min y revisados ~5-13 min | Prohíbe promesas de segundos |
-| S7 | Ecuador sísmicamente activo; el público ya conoce el semáforo IGEPN (verde <4 / naranja 4-5,4 / rojo >5,5) | Semántica de color con convención local |
+| S7 | Ecuador sísmicamente activo; el público ya conoce el semáforo IGEPN. SAMI usa color por magnitud con umbral propio: verde <4,0 / naranja 4,0–5,9 / rojo ≥6,0 (rojo = más grave) | Semántica de color con convención local, umbral SAMI |
 | S8 | Repo privado en cuenta `estivenchaluisa27-ops`; board Scrum de 4 personas con sprints de 14 días desde 2026-10-20 | Trazabilidad en §9 |
 
 ---
@@ -118,8 +120,8 @@ Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta 
 | ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 |---|---|---|---|---|
 | RF-0201 | Globo terráqueo interactivo (MapLibre GL v5, `projection: globe`) con puntos de sismos | Must | F1 | Prototipo `mapa-movil.html` portado y funcionando con datos vivos |
-| RF-0202 | Tamaño del punto interpolado por magnitud y zoom | Must | F1 | Expresiones `interpolate` visibles en 3 niveles de zoom |
-| RF-0203 | Semántica de color **por magnitud** (convención IGEPN: verde <4 / naranja 4-5,4 / rojo >5,5) + **recencia** mediante halo/pulso (≤1 h pulsa; ≤24 h halo; resto plano) | Must | F1 | Leyenda en panel; daltonismo cubierto por tamaño + halo (nunca solo color) — decisión D4 |
+| RF-0202 | Tamaño del punto interpolado por magnitud y zoom; tamaño de la onda (frentes P/S y zonas MMI) por alcance en km | Must | F1 | Expresiones `interpolate` visibles en 3 niveles de zoom; anillos crecen con el alcance |
+| RF-0203 | Semántica visual: **color semántico = magnitud** (verde <4,0 / naranja 4,0–5,9 / rojo ≥6,0, rojo = más grave), **tamaño del punto = magnitud**, **tamaño de la onda = alcance** y **antigüedad = opacidad** del punto y del halo (≤1 h 1,0 · ≤24 h 0,55 · resto 0,25). Las zonas MMI usan su propia escala de intensidad (VII #FF4136 · VI #FF7B1C · V #FF9F1C · IV #FFD166 · II #8FBF9F), distinta de la del marcador | Must | F1 | Leyenda en panel; daltonismo cubierto por tamaño del punto y de la onda (nunca solo color) — decisión D4 |
 | RF-0204 | Contadores por franja temporal (hoy / 24 h / semana) en panel de resumen | Must | F1 | Recalculan con cada actualización |
 | RF-0205 | Clic (tolerancia táctil ±12 px) abre ficha del evento con anillo de selección | Must | F1 | Prueba manual en móvil y escritorio |
 | RF-0206 | Geolocalización del usuario (Web Geolocation API, solo con permiso) + distancia al sismo más cercano | Must | F1 | Con permiso: marcador "mi ubicación" y distancia en km |
@@ -144,7 +146,7 @@ Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta 
 | ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 |---|---|---|---|---|
 | RF-0401 | Ficha: magnitud grande, lugar, profundidad, hora local es-EC (America/Guayaquil), "hace X" | Must | F1 | `toLocaleString("es-EC")` verificado |
-| RF-0402 | **Eliminar** el "riesgo de réplicas" con fórmula inventada; mientras no exista modelo, no se muestra | Must | F1 | Sin campo riesgo en ficha MVP |
+| RF-0402 | **Riesgo orientativo provisional (RN-10):** se mantiene la heurística de magnitud y tiempo del prototipo como referencia cualitativa, rotulada como no pronóstico; no se presenta como modelo validado ni probabilidad. Decisión pendiente: adoptar Omori-Utsu (RF-0404) o retirar el campo | Must | F1 | La ficha indica «orientativo, no pronóstico» y cita al IGEPN; sin cifras de probabilidad ni alerta |
 | RF-0403 | Compartir evento: WhatsApp y Telegram primero + "copiar enlace" (Web Share API en móvil) | Must | S2 | Enlace profundo abre la ficha del evento |
 | RF-0404 | Réplicas con modelo publicado (Omori-Utsu) — solo si se implementa el modelo; si no, no existe la función | Could | F2 | Sin modelo no hay UI |
 | RF-0405 | Reporte "¿Lo sentiste?" (3 niveles) con mapa de reportes | Could | F2 | Patrón de categoría; fase 2 |
@@ -180,21 +182,24 @@ Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta 
 | RF-0703 | Zonas seguras / hospitales: mapa de referencia con fuente declarada (OSM/Overpass u otra citable; no Esri productivo) | Should | F6 | Fuente y licencia documentadas |
 | RF-0704 | Contenido crítico disponible offline (cache del service worker) | Should | F6 | Modo avión muestra la guía |
 
-### RF-08 — Noticias verificadas
+### RF-08 — Noticias y registros publicados
 
 | ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 |---|---|---|---|---|
-| RF-0801 | Feed curado de fuentes oficiales (IGEPN, SGR/gobierno) y medios verificados; **sin** agregación abierta | Should | F6 | Lista de fuentes aprobada por el equipo |
-| RF-0802 | ORION resume la noticia en lenguaje simple (bajo demanda) | Could | F6 | Resumen con enlace a la fuente original |
+| RF-0801 | Feed automático de registros sísmicos desde `/api/sismos` (USGS), ordenado por fecha, con plantilla fija de flyer: magnitud, lugar, hora es-EC, profundidad, atribución y aviso preliminar/IGEPN. Sin IA ni generación de imágenes por evento | Must | F1 | `noticias.html` pinta cards con scroll infinito y texto determinista |
+| RF-0802 | Noticias verificadas curadas de fuentes oficiales (IGEPN, SGR/gobierno) y medios aprobados; **sin** agregación abierta. Se presentan separadas del feed automático | Should | F6 | Lista de fuentes aprobada por el equipo y enlace a la fuente original |
 | RF-0803 | Push FCM al suscribirse: umbral de magnitud y región configurables por el usuario | Should | S3/S4 | Notificación recibida en Android |
+| RF-0804 | ORION resume la noticia verificada en lenguaje simple (bajo demanda); el feed automático no usa IA | Could | F6 | Resumen con enlace a la fuente original |
 
 ### RF-09 — Cuentas, roles y admin
 
 | ID | Requerimiento | Prioridad | Fase | Criterio de aceptación |
 |---|---|---|---|---|
-| RF-0901 | Registro/login con Spring Security + BCrypt; sesión multi-dispositivo | Should | F2 | Flujo completo en deploy |
-| RF-0902 | Roles usuario/admin; admin: gestionar fuentes curadas y métricas básicas | Should | F2 | Acciones de admin restringidas |
-| RF-0903 | Uso anónimo del mapa sin cuenta (cuenta solo para familia/push/historial) | Must | F1 | Mapa funciona sin login |
+| RF-0901 | Registro/login con Spring Security + BCrypt y JWT; vigencia 24 h configurable; el registro público crea `USUARIO` | Must | F1 | Token vencido redirige a `auth.html` |
+| RF-0902 | Roles `USUARIO`, `RESCATISTA` y `ADMINISTRADOR` en el modelo; listado de usuarios solo para ADMINISTRADOR. Asignación de roles privilegiados queda como propuesta | Should | F2 | Acciones de admin restringidas; sin asignación pública de roles |
+| RF-0903 | Acceso al mapa autenticado en móvil y web; el mapa es una sección/panel inferior tras el ingreso | Must | F1 | Sin sesión vigente se redirige a `auth.html` |
+
+**Configuración de secretos (RN-18):** `sami.jwt.secret` se lee de `SAMI_JWT_SECRET` (obligatorio, ≥32 caracteres) y la vigencia de `SAMI_JWT_EXPIRATION_MS` (por defecto `86400000` ms = 24 h). La contraseña de PostgreSQL se lee de `SPRING_DATASOURCE_PASSWORD`. `run-local.ps1` define un secreto **solo de desarrollo**; en despliegue se inyectan como variables de entorno, nunca en el repositorio.
 
 ### RF-10 — Localización familiar y SOS (condicionado)
 
@@ -242,35 +247,42 @@ Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta 
 
 ### 6.1 Estilo y decisión base (D1, Anexo C)
 
-**Propuesta ratificada en este SRS:** **monolito modular** desplegado como **1 servicio** (Spring Boot) con módulos alineados a los "microservicios" del plan (MS1-MSM6) y límites claros de dominio (paquetes por módulo, interfaces internas). Razones: ningún referente del dominio usa 6 microservicios en MVP; free-tier no aguanta 6 JVMs 24/7 (750 instance-hours/mes en Render vs ~4.380 h requeridas); con 4 personas y 8 semanas, "microservicios" sin infraestructura = monolito distribuido con latencia extra.
+**Decisión implementada:** **monolito modular por contexto delimitado**, materializado en **dos aplicaciones Spring Boot independientes** — `sami-sismos` (puerto 8081) y `sami-usuarios` (puerto 8082) — más un frontend estático. Cada aplicación usa **arquitectura hexagonal** con capas `domain`, `application` e `infrastructure`; la regla de dependencia es `infrastructure → application → domain` y el dominio no importa Spring, Jakarta Persistence ni JJWT. Razones: límites explícitos por contexto, despliegue y pruebas independientes, y menor costo operativo que una malla de microservicios; ningún referente del dominio usa 6 microservicios en MVP y free-tier no aguanta 6 JVMs 24/7.
 
 - **Plan B (si el sílabo exige microservicios desplegados):** desplegar los módulos como servicios separados en **Oracle Cloud Always Free** (única excepción técnica verificada; tarjeta requerida, capacidad variable, riesgo de reclamación de instancias idle) o demostrar con `docker-compose` local + diagrama en la entrega.
 - **Plan C (demo académica):** perfil `docker-compose` con los módulos levantados en local para la presentación.
 
+**Evidencia y decisiones:** el árbol de paquetes real, las alternativas y las consecuencias están en el registro de arquitectura:
+
+- [11 - Arquitectura](https://uce-sami.atlassian.net/wiki/external/MDNhMWMyZjBkNTFiNGNkMTg4OWJiMjdjYmU0NzE1MGI)
+- [12 - Decisiones (ADR)](https://uce-sami.atlassian.net/wiki/external/ZTFjNzBjZTI0YjQ0NDFkZmJlZDkxM2ZmMDI2Zjc4NmI)
+
 ### 6.2 Componentes
 
 ```
-Cliente PWA (móvil/escritorio)
+Cliente PWA (móvil/escritorio, frontend estático :5500)
   ├─ Mapa MapLibre v5 (globo) + capas sísmicas
   ├─ Panel resumen + filtros + ficha de evento + compartir
-  ├─ Chat ORION (texto; TTS Web Speech) 
+  ├─ Chat ORION (texto; TTS Web Speech)
   └─ Guía de emergencias (offline-cache)
-        │ HTTPS/JSON · SSE (Should)
-        ▼
-SAMI Service (Spring Boot 3.x, Java 17) — monolito modular
-  ├─ API Gateway interno (REST /api, versionado; OpenAPI)
-  ├─ Módulo Sismos: SismoSource(USGS | IGEPN-CSV) + normalizador + dedupe + caché (Caffeine)
-  ├─ Módulo Alertas: suscripciones push + reglas de umbral (FCM)
-  ├─ Módulo ORION: ChatProvider(Claude | free) + guardas + rate limit
-  ├─ Módulo Usuarios+Familia: Spring Security (BCrypt), contactos, ubicación efímera, SOS [F2, gate legal]
-  ├─ Módulo Infografía: compositor SVG/Canvas server-side
-  ├─ Módulo Noticias: feed curado + resumen bajo demanda
-  └─ Admin mínimo: estado de fuentes + métricas
-        │ JPA/Liquibase o Flyway
-        ▼
-PostgreSQL 17 (Neon/Supabase free) + caché en memoria (sismos recientes)
-        ▲ push vía FCM (gratis) · cron de sincronización (Spring @Scheduled)
+        │ HTTPS/JSON
+        ├──────────────────────────────┐
+        ▼                              ▼
+sami-sismos :8081                 sami-usuarios :8082
+(hexagonal)                       (hexagonal)
+  ├─ inbound/rest: SismoController   ├─ inbound/rest: AuthController, EstadoController
+  ├─ application: SismoService       ├─ application: UsuarioService
+  ├─ domain: Sismo + puertos         ├─ domain: Usuario, Rol + puertos
+  ├─ outbound/usgs: UsgsClient       ├─ outbound/security: JWT + BCrypt
+  ├─ outbound/persistence: JPA       ├─ outbound/persistence: JPA
+  └─ scheduling: SismoScheduler      └─ config: SecurityConfig, JwtAuthFilter
+        │ JPA                              │ JPA
+        ▼                                  ▼
+   Tabla sismos                       Tabla usuarios
+        └────────── PostgreSQL 17 / H2 (demo) ──────────┘
 ```
+
+Los módulos Alertas, ORION, Infografía y Noticias del plan original son **hoja de ruta**; el MVP entregado implementa Monitoreo Sísmico e Identidad y Accesos.
 
 ### 6.3 Modelo de datos (esqueleto)
 
@@ -288,6 +300,8 @@ PostgreSQL 17 (Neon/Supabase free) + caché en memoria (sismos recientes)
 
 Retención: ubicación efímera con TTL corto; sin almacenar ubicaciones históricas por defecto (LOPDP).
 
+**Implementado en el MVP:** tablas `sismos` (id de fuente, magnitud, lugar, latitud, longitud, profundidad, hora) y `usuarios` (id, nombre, email, hash, rol, fecha de registro). El resto del esqueleto es hoja de ruta.
+
 ### 6.4 API (mínimo)
 
 | Endpoint | Método | Propósito |
@@ -304,9 +318,11 @@ Retención: ubicación efímera con TTL corto; sin almacenar ubicaciones histór
 
 Contratos documentados con OpenAPI (springdoc); el adapter IGEPN lleva **test de contrato** que falla si cambia la cabecera del CSV (RNF-11).
 
+**Implementado y verificado en el MVP:** `GET /api/sismos`, `GET /api/sismos/{id}`, `GET /api/estado`, `POST /api/auth/registro` (201), `POST /api/auth/login` (200), `GET /api/auth/perfil` y `GET /api/auth/usuarios`. Los errores de negocio responden 400, 401 o 404 con un campo `message`.
+
 ### 6.5 Despliegue (D7)
 
-**Propuesta:** 1 servicio web en **Render free** (512 MB / 0,1 CPU; sleep a los 15 min idle — aceptar cold start ~1 min en demo y documentarlo; keep-alive opcional con cron externo gratuito si el sílabo lo permite) + **PostgreSQL gestionada free en Neon o Supabase** (evitar Postgres free de Render: expira a los 30 días). CI con GitHub Actions (build + tests + lint). Docker multi-stage para portabilidad. **No** registrar tarjetas antes de confirmar el sílabo (S3).
+**Propuesta:** dos servicios web (`sami-sismos` y `sami-usuarios`) en **Render free** (512 MB / 0,1 CPU cada uno; sleep a los 15 min idle — aceptar cold start ~1 min en demo y documentarlo; keep-alive opcional con cron externo gratuito si el sílabo lo permite) + **PostgreSQL gestionada free en Neon o Supabase** (evitar Postgres free de Render: expira a los 30 días). CI con GitHub Actions (build + tests + lint). Docker multi-stage para portabilidad. **No** registrar tarjetas antes de confirmar el sílabo (S3).
 
 ---
 
@@ -351,13 +367,13 @@ Premium y urgente (no genérico), pero **calmado en emergencia**: la info primer
 | `--borde` | `rgba(140, 170, 220, 0.2)` | Bordes y separadores |
 | `--texto` | `#e8eefb` | Texto principal |
 | `--texto-suave` | `#8fa0c0` | Texto secundario (8,3:1 sobre fondo ✔ AA) |
-| `--rojo` | `#ff4136` | Magnitud >5,5 / inquietud / SOS (5,7:1 ✔) |
-| `--naranja` | `#ff9f1c` | Magnitud 4-5,4 / atención (9,7:1 ✔) |
-| `--verde` | `#2ecc71` | Magnitud <4 / ok (9,4:1 ✔) |
+| `--rojo` | `#ff4136` | Sismos: magnitud ≥6,0 (más grave). Fuera del mapa: SOS (5,7:1 ✔) |
+| `--naranja` | `#ff9f1c` | Sismos: magnitud 4,0–5,9 / atención (9,7:1 ✔) |
+| `--verde` | `#2ecc71` | Sismos: magnitud <4,0 / ok (9,4:1 ✔) |
 | Cielo globo | `#0b1e3a` / `#2a5a9c` | `sky-color` / `horizon-color` de MapLibre |
 | Fondo globo | `#02060f` | `background-color` del estilo |
 
-Semántica doble (D4): **color = magnitud** (convención IGEPN, familiar al público) · **recencia = halo/pulso** (≤1 h pulsa; ≤24 h halo; resto plano). Nunca depender solo del color: el tamaño también varía con magnitud.
+Semántica visual (D4): **color semántico = magnitud** (convención de semáforo familiar, umbral SAMI rojo ≥6,0) · **tamaño del punto = magnitud** · **tamaño de la onda = alcance (km)** · **antigüedad = opacidad** del punto y del halo (≤1 h 1,0 · ≤24 h 0,55 · resto 0,25). Las zonas MMI de alcance usan una escala propia de intensidad, no la paleta del marcador; aunque VII y V comparten hex, pertenecen a otra capa y no cambian la clase del sismo. Nunca depender solo del color: el tamaño del punto y de la onda aportan redundancia.
 
 ### 8.3 Tipografía
 
@@ -394,18 +410,18 @@ WCAG 2.1 AA (RNF-08): foco teclado visible, `aria-label`/`aria-live` en panel y 
 
 ### 9.1 Definición de MVP (demo académica)
 
-Must completos: RF-01 (PWA), RF-02 (mapa completo), RF-03 (USGS; IGEPN si el contrato está verde), RF-0401-0403 (ficha + compartir), RF-05 (ORION texto + guardas; voz como Should), RF-06 (infografía SVG), RF-07 (emergencias 0701-0702), RF-0903 (anónimo), RNF-01..09. **Should** (si el tiempo alcanza): notificaciones push, noticias, SEO, SSE, voz. **Fase 2 (semestre):** familia+SOS con gate legal, ¿lo sentiste?, Omori-Utsu, Telegram, i18n EN.
+Must completos: RF-01 (PWA), RF-02 (mapa completo), RF-03 (USGS; IGEPN si el contrato está verde), RF-0401-0403 (ficha + compartir), RF-05 (ORION texto + guardas; voz como Should), RF-06 (infografía SVG), RF-07 (emergencias 0701-0702), RF-0801 (feed de registros con plantilla), RF-0901/RF-0903 (login y mapa autenticado), RNF-01..09. **Should** (si el tiempo alcanza): notificaciones push, noticias verificadas (RF-0802), SEO, SSE, voz. **Fase 2 (semestre):** familia+SOS con gate legal, ¿lo sentiste?, Omori-Utsu, Telegram, i18n EN.
 
 ### 9.2 Mapa de fases (Plan Maestro ajustado)
 
 | Fase | Semanas | Contenido (ajustado con evaluación) |
 |---|---|---|
-| F1 | 1-2 | MVP mapa: MapLibre globo, USGS, semáforo doble (D4), ficha, geolocalización, PWA s1, filtros fecha/magnitud |
+| F1 | 1-2 | MVP mapa: MapLibre globo, USGS, semántica visual D4 (color y tamaño del punto = magnitud; onda = alcance; opacidad = antigüedad), ficha, geolocalización, PWA s1, filtros fecha/magnitud |
 | F2 | 2-3 | Auth y usuarios (Spring Security) |
 | F3 | 3-4 | ORION: ChatProvider + Claude + guardas; voz Should |
 | F4 | 4-5 | Infografía SVG + auto-trigger + compartir |
 | F5 | 5-6 | Familia + SOS — **solo tras gate legal RF-1001** (evaluación: al final, no MVP) |
-| F6 | 6-7 | Emergencias + noticias + landing SEO |
+| F6 | 6-7 | Emergencias + noticias verificadas + landing SEO |
 | F7 | 7-8 | Pulido responsive, pruebas con datos reales, demo, estrategia de medios (honesta) |
 
 ### 9.3 Trazabilidad con el board (sprints 14 días desde 2026-10-20)
@@ -483,11 +499,12 @@ Magnitud (energía liberada; escala del evento), profundidad (km; someros = mayo
 | D1 | Arquitectura de despliegue | Monolito modular en 1 servicio; Plan B Oracle si el sílabo exige | *pendiente sílabo* |
 | D2 | Biblioteca del mapa | MapLibre GL v5 (globo) — unificar documentos al prototipo; retirar Globe.gl | *propuesta* |
 | D3 | Infografía | SVG/Canvas server-side (<2 s); Stable Diffusion "premium" fuera del MVP | *propuesta* |
-| D4 | Semántica de color | Color = magnitud (IGEPN) + recencia = halo/pulso | *propuesta* |
+| D4 | Semántica visual | Color y tamaño del punto = magnitud; onda = alcance; opacidad = antigüedad | *aplicada* |
 | D5 | Frontend | Vanilla PWA sin framework (React descartado; Thymeleaf solo landing/admin) | *propuesta* |
 | D6 | Tiles | OpenFreeMap/OSM con atribución; Esri solo referencia académica no productiva | *propuesta* |
 | D7 | Hosting | Render free (1 servicio) + Neon/Supabase; sin tarjetas antes del sílabo | *pendiente sílabo* |
 | D8 | Familia/SOS | Fase 2 con gate legal (RF-1001); no MVP | *propuesta* |
+| D9 | Riesgo de réplicas | Heurística orientativa provisional (RN-10) en el MVP, rotulada como no pronóstico; Omori-Utsu o retirada según ratificación en fase 2 | *aplicada (provisional)* |
 
 ## Anexo D — Fuentes
 

@@ -1,5 +1,5 @@
 # ============================================================
-# SAMI-UCE: arranque local en memoria (H2), sin PostgreSQL
+# SAMI-UCE: arranque local en memoria (H2), sin PostgreSQL (requiere Java 17+ y los .jar compilados)
 # Levanta: sami-sismos :8081, sami-usuarios :8082, frontend :5500
 # Uso:    .\run-local.ps1          (arranca todo)
 #         .\run-local.ps1 -Parar  (detiene los 3 procesos)
@@ -11,8 +11,24 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $run  = Join-Path $root ".run"
 New-Item -ItemType Directory -Force -Path $run | Out-Null
 
-$Java = "C:\Program Files\Eclipse Adoptium\jdk-21.0.12.8-hotspot\bin\java.exe"
-if (-not (Test-Path $Java)) { throw "JDK 21 no encontrado en $Java" }
+# Acepta JAVA_HOME o cualquier java del PATH (el proyecto compila con Java 17).
+if ($env:JAVA_HOME -and (Test-Path (Join-Path $env:JAVA_HOME "bin\java.exe"))) {
+    $Java = Join-Path $env:JAVA_HOME "bin\java.exe"
+} else {
+    $javaCmd = Get-Command java -ErrorAction SilentlyContinue
+    if (-not $javaCmd) { throw "No se encontró java.exe. Instala JDK 17+ o define JAVA_HOME." }
+    $Java = $javaCmd.Source
+}
+
+$jars = @(
+    "backend\sami-sismos\sami-sismos\target\sami-sismos-0.0.1-SNAPSHOT.jar",
+    "backend\sami-usuarios\sami-usuarios\target\sami-usuarios-0.0.1-SNAPSHOT.jar"
+)
+foreach ($jar in $jars) {
+    if (-not (Test-Path (Join-Path $root $jar))) {
+        throw "Falta $jar. Compila primero: mvn -DskipTests package (en cada módulo)."
+    }
+}
 
 if ($Parar) {
     foreach ($f in @("sismos", "usuarios", "web")) {
@@ -34,6 +50,13 @@ $env:SPRING_DATASOURCE_URL            = "jdbc:h2:mem:sami_local;DB_CLOSE_DELAY=-
 $env:SPRING_DATASOURCE_USERNAME       = "sa"
 $env:SPRING_DATASOURCE_PASSWORD       = ""
 $env:SPRING_DATASOURCE_DRIVER_CLASS_NAME = "org.h2.Driver"
+# Secreto de desarrollo local: se genera aleatorio en cada arranque.
+# En despliegue, inyectar SAMI_JWT_SECRET desde el gestor de secretos.
+if (-not $env:SAMI_JWT_SECRET) {
+    $bytes = New-Object byte[] 48
+    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $env:SAMI_JWT_SECRET = [Convert]::ToBase64String($bytes)
+}
 
 Start-Process -FilePath $Java -WorkingDirectory (Join-Path $root "backend\sami-sismos\sami-sismos") `
     -ArgumentList "-jar", "target\sami-sismos-0.0.1-SNAPSHOT.jar" `
@@ -51,6 +74,6 @@ Start-Process -FilePath "python" -WorkingDirectory (Join-Path $root "frontend") 
     -WindowStyle Hidden -PassThru | ForEach-Object { $_.Id | Set-Content (Join-Path $run "web.pid"); "frontend     :5500 PID $($_.Id)" }
 
 Write-Host ""
-Write-Host "Paginas:  http://127.0.0.1:5500/auth.html  ->  http://127.0.0.1:5500/mapa-backend.html"
+Write-Host "Paginas:  http://127.0.0.1:5500/auth.html  ->  http://127.0.0.1:5500/mapa-backend.html  ->  noticias.html"
 Write-Host "Logs:     en $run  (*.out.log / *.err.log)"
 Write-Host "Parar:    .\run-local.ps1 -Parar"

@@ -436,6 +436,27 @@
             transform: translateY(-1px);
         }
 
+        #btn-noticias {
+            display: block;
+            margin-top: 10px;
+            width: 100%;
+            padding: 8px;
+            background: rgba(11, 107, 255, 0.12);
+            border: 1px solid rgba(11, 107, 255, 0.35);
+            border-radius: 8px;
+            color: #9dc2ff;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-align: center;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        #btn-noticias:hover {
+            background: rgba(11, 107, 255, 0.22);
+            transform: translateY(-1px);
+        }
+
         /* --- M4: MARCADOR DEL USUARIO (pin SVG blanco con núcleo rojo) --- */
         .marcador-usuario {
             width: 24px;
@@ -816,12 +837,13 @@
 
                 <p id="estado">Iniciando motor 3D...</p>
                 <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
-                    color para ver la información del sismo. Cuanto más grande el punto, mayor la magnitud.</p>
+                    color para ver la información del sismo. El color indica la magnitud (rojo = más grave), el tamaño del punto refuerza la magnitud, el tamaño de la onda indica el alcance y la opacidad indica la antigüedad.</p>
 
                 <!-- Info de Usuario + Botón Cerrar Sesión -->
                 <div id="user-info">
                     <div class="saludo">Hola, <span id="user-nombre">-</span></div>
                     <div class="rol">Rol: <span id="user-rol">-</span></div>
+                    <a id="btn-noticias" href="noticias.html">Ver noticias</a>
                     <button id="btn-cerrar-sesion">Cerrar sesión</button>
                 </div>
 

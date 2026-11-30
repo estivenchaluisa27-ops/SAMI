@@ -83,7 +83,7 @@
 
 | Qué | Detalle | Límite |
 |---|---|---|
-| App "Sismos Ecuador" (IGEPN, 2016) | Mapa con ubicación, **color por magnitud** (verde <4; naranja 4–5,4; rojo >5,5), reportar, compartir, filtrar, noticias | UX de 2016; sin web moderna, sin IA |
+| App "Sismos Ecuador" (IGEPN, 2016) | Mapa con ubicación, **color por magnitud** (convención IGEPN verde <4; naranja 4–5,4; rojo >5,5; SAMI usa rojo ≥6,0), reportar, compartir, filtrar, noticias | UX de 2016; sin web moderna, sin IA |
 | Canal Telegram `@SismosVolcanesIGEPN` (2019) | Difusión de reportes (~22.900 suscriptores, verificado 2026-10-19); `@SismosIGEPN` es contacto, no canal | Solo difusión, sin interacción |
 | Web "Mapa Últimos Sismos" + portal de informes | Vista oficial preliminar y revisada; el mapa corre sobre **ArcGIS JS 4.29 + CSVLayer** alimentado por un CSV plano (`portal/eventos/www/events.csv`: lat/lon/mag/profundidad/hora/status/id/lugar, re-verificado en vivo el 2026-10-19 con la misma cabecera) | Sin interacción moderna; CSV indocumentado (usar con contrato + fallback USGS) |
 | Google Android Earthquake Alerts | Activo en Ecuador | Falso positivo feb-2025 (Malvinas) |
@@ -101,9 +101,9 @@
 | Patrón | Quién lo usa | Evidencia |
 |---|---|---|
 | Mapa fullscreen oscuro + paneles translúcidos (glassmorphism) | QGM; SAMI prototipo | QGM: `#09090b`, panel `rgba(15,15,18,.85)` + `blur(16px)`; SAMI: `#050a14`, `rgba(8,15,30,.88)` + `blur(10-12px)` |
-| **Color = magnitud** (semáforo ciudadano) | IGEPN (verde<4 / naranja 4–5,4 / rojo >5,5); QGM (crítico/moderado/menor) | Leyendas visibles en ambos |
-| **Color = recencia** (más reciente = más caliente) | SAMI prototipo | rojo ≤1 h / naranja ≤24 h / verde ≤7 días |
-| Tamaño del punto = magnitud, interpolado por zoom | SAMI prototipo; QGM | expresiones `interpolate` en MapLibre vs `circle-radius` en globe |
+| **Color = magnitud** (semáforo ciudadano) | IGEPN (verde<4 / naranja 4–5,4 / rojo >5,5); SAMI (verde<4,0 / naranja 4,0–5,9 / rojo ≥6,0); QGM (crítico/moderado/menor) | Leyendas visibles; SAMI usa umbral propio |
+| **Antigüedad = opacidad** (más reciente = más opaco) | SAMI refactor M3 | ≤1 h 1,0 · ≤24 h 0,55 · resto 0,25; nunca por color |
+| Tamaño del punto = magnitud; tamaño de la onda = alcance | SAMI prototipo/refactor; QGM | `interpolate` en MapLibre; frentes P/S y zonas MMI en `waves.js`/`alcance.js` |
 | Ficha de detalle con datos + **hora local** | SAMI prototipo (es-EC, Guayaquil); QuakesPH; QuakeGuard | `toLocaleString("es-EC", {timeZone:"America/Guayaquil"})` |
 | Leyenda + contadores en panel | SAMI prototipo; QGM (events found / seismic peak) | HTML/CSS fuente |
 | Filtros (fecha, magnitud, fuente) | QGM (fecha+magnitud), IGEPN app (magnitud), QuakesPH (5 épocas), QuakeGuard (fuente) | — |
@@ -127,16 +127,16 @@
 
 ### 4.3 Lo que SAMI ya hace bien (del prototipo)
 
-Globo fullscreen con satélite + capa de nombres; panel de resumen con leyenda y contadores; ficha de detalle completa (magnitud grande, lugar, profundidad, **hora Ecuador**, "hace") con disclaimer de USGS + redirección a IGEPN; créditos de tiles visibles; tolerancia de clic ±12 px y selección con anillo; giro automático que se detiene al interactuar; radio de puntos interpolado por zoom y magnitud; manejo de errores robusto (banner + reintento); accesibilidad básica (`aria-label`, `aria-live`); responsive móvil (ficha a ancho completo).
+Globo fullscreen con satélite + capa de nombres; panel de resumen con leyenda y contadores; ficha de detalle completa (magnitud grande, lugar, profundidad, **hora Ecuador**, "hace") con disclaimer de USGS + redirección a IGEPN; créditos de tiles visibles; tolerancia de clic ±12 px y selección con anillo; giro automático que se detiene al interactuar; radio de puntos interpolado por zoom y magnitud, ondas por alcance y opacidad por antigüedad; manejo de errores robusto (banner + reintento); accesibilidad básica (`aria-label`, `aria-live`); responsive móvil (ficha a ancho completo).
 
 **Huecos del prototipo:** sin filtros (fecha/magnitud); sin compartir; sin "¿lo sentiste?"; sin PWA/manifest/offline; sin notificaciones; sin búsqueda; sin tipografía mono para datos; "riesgo de réplicas" con fórmula inventada; tiles Esri en zona gris; giro automático puede consumir batería en móvil.
 
 ### 4.4 Principios de UI propuestos (base para el consenso del equipo)
 
 1. **Conservar** la base validada: mapa fullscreen oscuro MapLibre v5 (globo + satélite + nombres), paneles glass, ficha de detalle, disclaimers, es-EC/Guayaquil. En móvil, priorizar rendimiento (evaluar mercator si el globo pesa).
-2. **Doble semántica de color:** color del punto = **magnitud con convención IGEPN** (verde <4 / naranja 4–5,4 / rojo >5,5) — familiar para el público ecuatoriano; **recencia** = halo/pulso (≤1 h pulsa; ≤24 h halo; resto plano). Nunca depender solo del color: el tamaño ya varía por magnitud (accesibilidad daltónica).
-3. **Panel de resumen** = leyenda de magnitud IGEPN + contadores por franja temporal (hoy/semana) + último evento + estado de actualización ("Actualizado a las HH:MM").
-4. **Ficha de evento:** mantener estructura actual; **quitar "riesgo de réplicas"** inventado (o sustituir por Omori-Utsu en fase 2); añadir **Compartir** (WhatsApp/Telegram primero) y "copiar enlace".
+2. **Semántica visual coherente:** color semántico del punto = **magnitud** (SAMI: verde <4,0 / naranja 4,0–5,9 / rojo ≥6,0, rojo = más grave) con convención de semáforo familiar; **tamaño del punto** = magnitud; **tamaño de la onda** = alcance en km (frentes P/S y zonas MMI); **las zonas MMI usan su propia escala de intensidad**, distinta de la del marcador; **antigüedad** = opacidad del punto y del halo (≤1 h 1,0 · ≤24 h 0,55 · resto 0,25). Nunca depender solo del color (accesibilidad daltónica).
+3. **Panel de resumen** = leyenda SAMI de magnitud (rojo ≥6,0 / naranja 4,0–5,9 / verde <4,0) + contadores por franja temporal (hoy/semana) + último evento + estado de actualización ("Actualizado a las HH:MM").
+4. **Ficha de evento:** mantener estructura actual; conservar el **"riesgo de réplicas" como heurística orientativa provisional** (RN-10), siempre rotulado como no pronóstico, y decidir en fase 2 entre Omori-Utsu y retirar el campo; añadir **Compartir** (WhatsApp/Telegram primero) y "copiar enlace".
 5. **Filtros MVP:** fecha (desde/hasta) + magnitud mínima; fuente (USGS/IGEPN) cuando el adapter esté listo.
 6. **PWA desde el sprint 1 del MVP:** manifest + iconos + offline básico (shell + última data) siguiendo el modelo MIT de QuakesPH; instalable = alcance sin tiendas.
 7. **Tipografía:** system-ui como ahora; mantener números tabulares; opcional mono para bloques técnicos (patrón QGM).
@@ -151,6 +151,8 @@ Globo fullscreen con satélite + capa de nombres; panel de resumen con leyenda y
 1. **La promesa de los 10 segundos es físicamente imposible.** USGS publica minutos después de detectar; IGEPN también tarda minutos; la mejor red mundial (EQN) tardó ~12 s solo en detectar. Reformular a "minutos": mantener "10 segundos" mata la credibilidad ante el primer sismo real.
 2. **6 microservicios en 8 semanas con equipo en formación.** Los referentes del dominio no lo hacen ni en producción (app + core + dashboard). Sin Eureka/Kafka/Docker, "microservicios" = monolito distribuido con toda la latencia. Monolito modular desplegado como 1 servicio.
 3. **El "riesgo de réplicas" del prototipo es una fórmula inventada** (`mag>=6 + horas`). O se calcula con un modelo publicado (**Omori-Utsu**, como ALERTIX-AI) o se elimina y se muestran solo magnitud/profundidad oficiales.
+
+   **Seguimiento (2026-11-25):** se conserva la heurística como estimación orientativa provisional (RN-10 / decisión D9), rotulada como no pronóstico y sin cifras de probabilidad; la elección entre Omori-Utsu y retirada queda para ratificación en fase 2.
 4. **Localización familiar en tiempo real** = módulo más caro en batería, backend (WebSockets siempre abiertos) y ley: la Ley de Protección de Datos de Ecuador exige consentimiento explícito y suma reglas para menores. Fase tardía, no MVP.
 5. **Equipo + sílabo por confirmar.** No registrar tarjetas en ningún servicio antes del sílabo.
 6. **Inconsistencia mapa:** el plan dice Globe.gl, el prototipo usa MapLibre (mejor decisión: más ligero). Unificar el documento al prototipo.
@@ -167,13 +169,13 @@ Globo fullscreen con satélite + capa de nombres; panel de resumen con leyenda y
 4. **Recortar el claim a "la primera plataforma universitaria de información sísmica integrada del Ecuador"** y orientar la historia de medios a lo local (IGEPN + español + UCE), no a velocidad imposible.
 5. **Despliegue: 1 servicio + DB gestionada free** (servicio web + Postgres free); arquitectura modular para extraer microservicios si el sílabo los exige.
 6. **Mover SOS/familia al final del cronograma** y agregar historia legal: consentimiento + política de datos antes de una línea de tracking.
-7. **Réplicas: Omori-Utsu o nada.** Si no hay tiempo, mostrar solo datos oficiales.
+7. **Réplicas: orientativo rotulado en MVP; Omori-Utsu o retirada en fase 2.** La heurística de RN-10 se mantiene solo como referencia cualitativa, nunca como probabilidad ni alerta.
 8. **Distribución desde el MVP:** push FCM (gratis ilimitado) + botón compartir a WhatsApp/Telegram por evento; evaluar canal tipo `@SismosSAMI` después del MVP.
 9. **SEO local en español** con JSON-LD ("temblor en Ecuador hoy") — patrón QuakeGuard, aplicado a Ecuador; es el canal de adquisición más barato que existe en esta categoría.
 10. **"¿Lo sentiste?" en fase 2** con mapa de reportes (expectativa de la categoría desde 2016: la app del IGEPN ya lo tenía).
 11. **Definir la licencia del repo SAMI** (sugerencia: MIT o Apache-2.0 para maximizar adopción académica) y crear `NOTICE` si se reutiliza código de terceros.
 
-**Veredicto:** proyecto viable y bien arrancado (prototipo + stack dominado), pero debe **aceptar su terreno**: no es un sistema de alerta temprana —eso tiene techo físico y ya hay quien lo hace (Google, EQN, EarthNet)— sino **la capa de información, contexto y comprensión sísmica para Ecuador**. El hueco es real: datos oficiales existen, plataforma moderna integrada no. Con los ajustes de arriba (claims honestos, 1 servicio, Omori-Utsu o nada, PWA + compartir, licencias claras), el MVP de 8 semanas es realista, defendible ante el profesor y con un diferencial que los clones de GitHub no tienen: **lo ecuatoriano**.
+**Veredicto:** proyecto viable y bien arrancado (prototipo + stack dominado), pero debe **aceptar su terreno**: no es un sistema de alerta temprana —eso tiene techo físico y ya hay quien lo hace (Google, EQN, EarthNet)— sino **la capa de información, contexto y comprensión sísmica para Ecuador**. El hueco es real: datos oficiales existen, plataforma moderna integrada no. Con los ajustes de arriba (claims honestos, 1 servicio, riesgo orientativo rotulado y decisión de réplicas pendiente, PWA + compartir, licencias claras), el MVP de 8 semanas es realista, defendible ante el profesor y con un diferencial que los clones de GitHub no tienen: **lo ecuatoriano**.
 
 ## Fuentes
 

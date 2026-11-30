@@ -4,7 +4,7 @@
 
 ## 1. Objetivo
 
-Rediseñar la presentación de la información sísmica siguiendo un paradigma modular y mantenible (SOLID), reutilizando código, y corregir la semántica visual: **color = magnitud**, **transparencia = antigüedad**. Sin cambios en el backend.
+Rediseñar la presentación de la información sísmica siguiendo un paradigma modular y mantenible (SOLID), reutilizando código, y corregir la semántica visual: **color semántico del marcador = magnitud**, **tamaño del punto = magnitud**, **tamaño de la onda = alcance**, **escala MMI propia para las zonas de intensidad**, **transparencia = antigüedad**. Sin cambios en el backend durante M0–M4; alineado después (ver §7).
 
 ## 2. Arquitectura de módulos
 
@@ -57,7 +57,7 @@ Además, la latencia de publicación (minutos) implica que una onda «en curso»
 
 ## 7. Pendientes y límites conocidos
 
-- **Adopción en `mapa-movil.html`**: diferida; los cuatro módulos reutilizables ya están preparados para ello.
-- El backend sigue enviando `clase` por recencia; el frontend la sobrescribe por magnitud (divergencia documentada, no corregida en backend).
+- **Adopción de módulos en `mapa-movil.html`**: diferida; los cuatro módulos reutilizables ya están preparados. El canon visual sí se aplicó directamente en el HTML (clasificación por magnitud, leyenda y ayuda).
+- **Divergencia corregida**: el backend enviaba `clase` por recencia y el frontend la sobrescribía. Ahora `Sismo.clase()` devuelve la clase por magnitud y `SismoVista` envía además `antiguedad` (bucket 0/1/2); el frontend consume esos campos y solo calcula localmente como respaldo de despliegues antiguos.
 - Sin selector de fecha/hora en el cliente para la demo (la simulación arranca en el instante de pulsar el botón).
 - La alerta depende de que el navegador conceda geolocalización; sin permiso, el fijado manual por clic es la vía.

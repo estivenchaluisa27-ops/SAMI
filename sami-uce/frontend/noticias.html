@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>SAMI - Noticias</title>
+    <style>
+        :root {
+            --fondo: #050a14;
+            --panel: rgba(8, 15, 30, 0.92);
+            --borde: rgba(140, 170, 220, 0.2);
+            --texto: #e8eefb;
+            --texto-suave: #8fa0c0;
+            --rojo: #ff4136;
+            --naranja: #ff9f1c;
+            --verde: #2ecc71;
+            --azul: #0b6bff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body {
+            min-height: 100%;
+            background: var(--fondo);
+            color: var(--texto);
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        }
+
+        body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+
+        header.app {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            padding: calc(14px + env(safe-area-inset-top)) 16px 12px;
+            background: linear-gradient(180deg, #050a14 70%, rgba(5, 10, 20, 0));
+            border-bottom: 1px solid var(--borde);
+        }
+
+        header.app h1 { font-size: 1.15rem; letter-spacing: 0.02em; }
+        header.app p { color: var(--texto-suave); font-size: 0.76rem; margin-top: 3px; }
+        header.app .saludo { color: var(--azul); font-size: 0.74rem; margin-top: 6px; }
+
+        main { max-width: 720px; margin: 0 auto; padding: 16px 14px 8px; }
+
+        #estado-carga, #error {
+            padding: 14px;
+            border: 1px solid var(--borde);
+            border-radius: 12px;
+            background: var(--panel);
+            color: var(--texto-suave);
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+        #error { display: none; color: var(--rojo); }
+        #error button {
+            margin-top: 10px;
+            padding: 7px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 65, 54, 0.4);
+            background: rgba(255, 65, 54, 0.12);
+            color: var(--rojo);
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .flyer {
+            --color: var(--verde);
+            position: relative;
+            margin-bottom: 14px;
+            padding: 16px 16px 12px;
+            border: 1px solid var(--borde);
+            border-radius: 16px;
+            background: var(--panel);
+            overflow: hidden;
+        }
+
+        .flyer[data-clase="rojo"] { --color: var(--rojo); }
+        .flyer[data-clase="naranja"] { --color: var(--naranja); }
+        .flyer[data-clase="verde"] { --color: var(--verde); }
+
+        .flyer::before {
+            content: "";
+            position: absolute;
+            inset: 0 auto 0 0;
+            width: 4px;
+            background: var(--color);
+        }
+
+        .flyer__head {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: var(--color);
+            color: #111;
+            font-size: 0.78rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .etiqueta-clase { color: var(--color); font-size: 0.72rem; font-weight: 600; }
+        .hace { margin-left: auto; color: var(--texto-suave); font-size: 0.72rem; }
+
+        .flyer h2 {
+            font-size: 1rem;
+            line-height: 1.35;
+            margin-bottom: 12px;
+        }
+
+        .datos {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .datos div { min-width: 0; }
+        .datos dt { color: var(--texto-suave); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.06em; }
+        .datos dd { margin-top: 2px; font-size: 0.82rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+        .copy { font-size: 0.82rem; line-height: 1.5; color: #cbd6ea; margin-bottom: 12px; }
+
+        .flyer footer {
+            padding-top: 10px;
+            border-top: 1px solid var(--borde);
+            color: var(--texto-suave);
+            font-size: 0.68rem;
+        }
+
+        #fin { display: none; text-align: center; color: var(--texto-suave); font-size: 0.78rem; padding: 18px 0; }
+        #sentinela { height: 1px; }
+
+        nav.inferior {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 10;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border-top: 1px solid var(--borde);
+        }
+
+        nav.inferior a, nav.inferior button {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            padding: 6px 2px;
+            color: var(--texto-suave);
+            text-decoration: none;
+            font: inherit;
+            font-size: 0.68rem;
+            background: none;
+            border: 0;
+            cursor: pointer;
+        }
+
+        nav.inferior .icono { font-size: 1.05rem; line-height: 1; }
+        nav.inferior [aria-current="page"] { color: var(--azul); font-weight: 700; }
+        nav.inferior button:disabled { opacity: 0.4; cursor: not-allowed; }
+    </style>
+</head>
+
+<body>
+    <header class="app">
+        <h1>Noticias</h1>
+        <p>Registros sísmicos de la última semana · plantilla fija, sin IA</p>
+        <p class="saludo" id="saludo">Cargando sesión…</p>
+    </header>
+
+    <main>
+        <p id="estado-carga">Cargando publicaciones…</p>
+        <div id="error" role="alert">
+            <span id="error-texto">No se pudo cargar el feed.</span>
+            <button type="button" id="reintentar">Reintentar</button>
+        </div>
+        <div id="feed" aria-live="polite"></div>
+        <div id="sentinela" aria-hidden="true"></div>
+        <p id="fin">Fin del feed · datos de USGS, referencia oficial IGEPN</p>
+    </main>
+
+    <nav class="inferior" aria-label="Secciones de SAMI">
+        <a href="mapa-backend.html"><span class="icono" aria-hidden="true">◎</span>Mapa</a>
+        <button type="button" disabled aria-disabled="true" title="Sección pendiente en este prototipo"><span class="icono" aria-hidden="true">✦</span>Orión</button>
+        <button type="button" disabled aria-disabled="true" title="Sección pendiente en este prototipo"><span class="icono" aria-hidden="true">✚</span>Emergencias</button>
+        <a href="noticias.html" aria-current="page"><span class="icono" aria-hidden="true">▤</span>Noticias</a>
+    </nav>
+
+    <script type="module">
+        import { obtenerSismos } from "./assets/js/sismos-source.js";
+        import { limpiarSesion, tokenVigente } from "./assets/js/session.js";
+        import { clasePorMagnitud } from "./assets/js/semaphore.js";
+
+        const token = localStorage.getItem("sami_jwt");
+        const usuario = localStorage.getItem("sami_usuario");
+        if (!tokenVigente(token) || !usuario) {
+            limpiarSesion();
+        } else {
+            try {
+                const u = JSON.parse(usuario);
+                document.getElementById("saludo").textContent = `Hola, ${u.nombre} · sección Noticias`;
+            } catch (e) {
+                document.getElementById("saludo").textContent = "Sección Noticias";
+            }
+            iniciarFeed();
+        }
+
+        const formatoHora = new Intl.DateTimeFormat("es-EC", {
+            timeZone: "America/Guayaquil",
+            dateStyle: "medium",
+            timeStyle: "short"
+        });
+
+        function hace(ms) {
+            const minutos = Math.max(0, Math.round((Date.now() - ms) / 60000));
+            if (minutos < 1) return "ahora";
+            if (minutos < 60) return `hace ${minutos} min`;
+            const horas = Math.round(minutos / 60);
+            if (horas < 24) return `hace ${horas} h`;
+            return `hace ${Math.round(horas / 24)} d`;
+        }
+
+        function nodo(etiqueta, clase, texto) {
+            const e = document.createElement(etiqueta);
+            if (clase) e.className = clase;
+            if (texto !== undefined) e.textContent = texto;
+            return e;
+        }
+
+        function crearFlyer(s) {
+            const clase = s.clase || clasePorMagnitud(s.mag);
+            const mag = Number(s.mag) || 0;
+            const lugar = s.lugar || "Ubicación no disponible";
+            const hora = s.tiempo ? formatoHora.format(new Date(s.tiempo)) : "Hora no disponible";
+            const prof = Number(s.profundidad) > 0 ? `${Number(s.profundidad).toFixed(1)} km` : "—";
+
+            const articulo = nodo("article", "flyer");
+            articulo.dataset.clase = clase;
+
+            const cabeza = nodo("div", "flyer__head");
+            cabeza.append(
+                nodo("span", "badge", `M ${mag.toFixed(1)}`),
+                nodo("span", "etiqueta-clase", `Magnitud ${clase}`),
+                nodo("span", "hace", s.tiempo ? hace(s.tiempo) : "")
+            );
+
+            const datos = nodo("dl", "datos");
+            for (const [etiqueta, valor] of [["Hora local (Ecuador)", hora], ["Profundidad", prof]]) {
+                const bloque = nodo("div");
+                bloque.append(nodo("dt", null, etiqueta), nodo("dd", null, valor));
+                datos.append(bloque);
+            }
+
+            const copy = nodo("p", "copy",
+                `Registro preliminar de magnitud ${mag.toFixed(1)} localizado en ${lugar}. ` +
+                `Hora local de Ecuador: ${hora}. Datos preliminares de USGS.`
+            );
+
+            const pie = nodo("footer", null,
+                "USGS · dato preliminar · IGEPN es la referencia oficial en Ecuador"
+            );
+
+            articulo.append(cabeza, nodo("h2", null, lugar), datos, copy, pie);
+            return articulo;
+        }
+
+        async function iniciarFeed() {
+            const carga = document.getElementById("estado-carga");
+            const error = document.getElementById("error");
+            const feed = document.getElementById("feed");
+            const fin = document.getElementById("fin");
+            carga.style.display = "block";
+            error.style.display = "none";
+            feed.replaceChildren();
+            fin.style.display = "none";
+
+            try {
+                const { sismos } = await obtenerSismos();
+                const ordenados = [...sismos].sort((a, b) => (b.tiempo || 0) - (a.tiempo || 0));
+                const LOTE = 8;
+                let indice = 0;
+
+                function pintarLote() {
+                    const fragmento = document.createDocumentFragment();
+                    const hasta = Math.min(indice + LOTE, ordenados.length);
+                    for (; indice < hasta; indice++) fragmento.append(crearFlyer(ordenados[indice]));
+                    feed.append(fragmento);
+                    if (indice >= ordenados.length) {
+                        observador.disconnect();
+                        fin.style.display = "block";
+                    }
+                }
+
+                const observador = new IntersectionObserver((entradas) => {
+                    if (entradas.some(e => e.isIntersecting)) pintarLote();
+                }, { rootMargin: "240px" });
+
+                pintarLote();
+                if (indice < ordenados.length) observador.observe(document.getElementById("sentinela"));
+                else fin.style.display = "block";
+            } catch (e) {
+                carga.style.display = "none";
+                document.getElementById("error-texto").textContent = `No se pudo cargar el feed: ${e.message}`;
+                error.style.display = "block";
+            } finally {
+                carga.style.display = "none";
+            }
+        }
+
+        document.getElementById("reintentar").addEventListener("click", iniciarFeed);
+    </script>
+</body>
+
+</html>

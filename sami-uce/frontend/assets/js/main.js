@@ -3,6 +3,7 @@
 // =====================================================
 import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
+import { limpiarSesion, tokenVigente } from "./session.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
 import { mostrarError, ocultarDetalle as ocultarDetallePanel, ocultarPanelMovil, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarPanelFlotante, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
 import { bucketAntiguedad } from "./semaphore.js";
@@ -16,9 +17,9 @@ import { obtenerUbicacion, leerUbicacionGuardada } from "./usuario.js";
 const tokenSesion = localStorage.getItem("sami_jwt");
 const usuarioGuardado = localStorage.getItem("sami_usuario");
 
-if (!tokenSesion || !usuarioGuardado) {
-    // No ha iniciado sesión → redirigir al login
-    window.location.href = "auth.html";
+if (!tokenSesion || !usuarioGuardado || !tokenVigente(tokenSesion)) {
+    // Sin sesión o con el JWT vencido: limpiar y volver al login (RN-18)
+    limpiarSesion();
 } else {
     // Sí inició sesión → mostrar saludo en el panel
     try {
@@ -28,14 +29,12 @@ if (!tokenSesion || !usuarioGuardado) {
         document.getElementById("user-info").style.display = "block";
     } catch (e) {
         console.warn("Error al leer datos de sesión:", e);
-        window.location.href = "auth.html";
+        limpiarSesion();
     }
 }
 
 function cerrarSesionMapa() {
-    localStorage.removeItem("sami_jwt");
-    localStorage.removeItem("sami_usuario");
-    window.location.href = "auth.html";
+    limpiarSesion();
 }
 
 document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSesionMapa);
@@ -343,7 +342,7 @@ async function cargarSismos(mapa) {
                 features: sismos.map(s => ({
                     type: "Feature",
                     geometry: { type: "Point", coordinates: [s.lng, s.lat] },
-                    properties: { id: s.id, mag: s.mag, clase: s.clase, lugar: s.lugar, profundidad: s.profundidad, tiempo: s.tiempo, antiguedad: bucketAntiguedad(s.tiempo) }
+                    properties: { id: s.id, mag: s.mag, clase: s.clase, lugar: s.lugar, profundidad: s.profundidad, tiempo: s.tiempo, antiguedad: s.antiguedad ?? bucketAntiguedad(s.tiempo) }
                 }))
             });
         }
