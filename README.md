@@ -109,7 +109,7 @@ Trazabilidad entre la documentación del dominio, el diseño y la implementació
 
 ## Flujo (resumen)
 
-`main` siempre desplegable. Ramas cortas `feature/*`, `fix/*` (1-3 días). PR con 1 review mínimo. Commits `feat:`, `fix:`, `docs:`, `chore:`.
+`main` siempre desplegable. Ramas cortas `feature/*`, `fix/*`, `chore/*`, `test/*` (1-3 días); rama por tarea, sin commits directos a `main`. PR con 1 review mínimo + CI verde + squash. Conventional Commits: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`.
 
 Detalle completo en `CONTRIBUTING.md`.
 
