@@ -43,7 +43,7 @@ SAMI tiene dos contextos delimitados de backend —**Monitoreo Sísmico** (`sami
 - La publicación después de persistir está en [10 - Eventos de dominio](https://uce-sami.atlassian.net/wiki/external/NDI2YzUzZGU1MjlkNGIwNThiMTE1ZTRmMDg4YTFiZjc).
 - Documento local completo: [`docs/DDD-MODELO-DOMINIO.md`](docs/DDD-MODELO-DOMINIO.md).
 
-Verificación: `mvn -q test` pasa con **25 pruebas en `sami-sismos`** y **31 en `sami-usuarios`** (56 en total); `npm test` pasa con **13 pruebas en el frontend** (69 en total). El dominio se prueba con JUnit 5 puro: sin Spring, sin JPA y sin base de datos. El contrato REST, los JSON y los códigos HTTP no cambiaron.
+Verificación: `mvn -q test` pasa con **25 pruebas en `sami-sismos`** y **34 en `sami-usuarios`** (59 en total); `npm test` pasa con **13 pruebas en el frontend** (72 en total). El dominio se prueba con JUnit 5 puro: sin Spring, sin JPA y sin base de datos. El contrato REST, los JSON y los códigos HTTP no cambiaron.
 
 - Repo: https://github.com/estivenchaluisa27-ops/SAMI
 - Project Scrum: https://github.com/users/estivenchaluisa27-ops/projects/1
