@@ -54,7 +54,7 @@ Este documento especifica **qué** se construirá (RF), **con qué calidad** (RN
 3. Prototipos funcionales: `mapa-movil.html` (móvil, 927 líneas) y `Plan/mapa-mejorado.html` (escritorio).
 4. USGS Earthquake API (GeoJSON, sin key) · IGEPN CSV `portal/eventos/www/events.csv` (indocumentado) · Firebase FCM · MapLibre GL JS v5.
 5. Confluence público del proyecto: [05 - Lenguaje ubicuo](https://uce-sami.atlassian.net/wiki/external/M2Y1OWMwYjQ1YmI4NDYzYjgzZGU2MTAyNzdlZTA3OTM) · [07 - Subdominios](https://uce-sami.atlassian.net/wiki/external/YzExYWFmOTJjODhiNDk2NmIzMTA3YzMwMDEzNTk0NDU) · [08 - Contextos y mapa](https://uce-sami.atlassian.net/wiki/external/NDYxYTg0NjUxODhlNDM2ZmEyYzRlNDFjZTAwNWI3ZTI) · [09 - Modelo táctico](https://uce-sami.atlassian.net/wiki/external/YzgwZjU3MWY4NjdhNDEwOGI5N2IyMzllZDZiZTk2NDU) · [10 - Eventos de dominio](https://uce-sami.atlassian.net/wiki/external/NDI2YzUzZGU1MjlkNGIwNThiMTE1ZTRmMDg4YTFiZjc) · [11 - Arquitectura](https://uce-sami.atlassian.net/wiki/external/MDNhMWMyZjBkNTFiNGNkMTg4OWJiMjdjYmU0NzE1MGI) · [12 - Decisiones (ADR)](https://uce-sami.atlassian.net/wiki/external/ZTFjNzBjZTI0YjQ0NDFkZmJlZDkxM2ZmMDI2Zjc4NmI).
-6. Diseño UI público: [Figma — SAMI UCE (Diseño UI)](https://www.figma.com/design/MNegEmwWz9h01d81VMUdYH/SAMI---UCE--Dise%C3%B1o-UI-?m=auto&t=QzyyIm3PS2yHKVm0-1).
+6. Diseño UI público: [Figma — SAMI UCE (Diseño UI)](https://www.figma.com/proto/eSoiigWBxyeVUU6OgDbmN3/SAMI-Prototipado?node-id=2-20&p=f&viewport=44%2C-938%2C0.78&t=WSXZUl3YIqyv2Fpt-1&scaling=min-zoom&content-scaling=fixed&starting-point-node-id=2%3A20&page-id=0%3A1).
 7. Modelo de dominio local: [`docs/DDD-MODELO-DOMINIO.md`](DDD-MODELO-DOMINIO.md).
 
 ### 2.5 Supuestos y restricciones
