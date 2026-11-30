@@ -266,24 +266,24 @@ El dominio define los contratos; la infraestructura los implementa. La aplicaci�
 
 | Regla | Se protege en | Prueba |
 |---|---|---|
-| RN-01 identidad única | `SismoId`, `SismoService.actualizar()`, `unique` en `sismos.id` | `SismoValueObjectsTest.elIdDelSismoNoPuedeQuedarVacio` |
-| RN-02 corrección sin duplicar | `Sismo.actualizarCon(...)` | `SismoTest.actualizarConCambiosGeneraElEventoSismoCorregido`, `SismoServiceTest.actualizarCorrigeYPublicaSismoCorregido` |
+| RN-01 identidad única | `SismoId`, `SismoService.actualizar()`, `unique` en `sismos.id` | `SismoValueObjectsTest.elIdDelSismoNoPuedeQuedarVacio`, `SismoServiceTest.actualizarNoDuplicaUnSismoYaGuardado` |
+| RN-02 corrección sin duplicar | `Sismo.actualizarCon(...)` | `SismoTest.actualizarConCambiosGeneraElEventoSismoCorregido`, `SismoTest.actualizarSinCambiosNoGeneraEvento`, `SismoServiceTest.actualizarCorrigeYPublicaSismoCorregido` |
 | RN-03 ingesta cada 60 s | `SismoScheduler` (`sami.usgs.refresco-ms`) | `SismoSchedulerTest.elRefrescoPorDefectoEsSesentaSegundos`, `SismoSchedulerTest.laConfiguracionDeclaraSesentaSegundos` |
-| RN-04 la fuente caída no borra | `SismoService.actualizar()` (catch) | `SismoServiceTest.siLaFuenteFallaConservaLosDatosYNoPublicaEventos` |
-| RN-05 solo fuente verificable | `FuenteSismosPort`; no hay endpoint de alta manual | `SismoServiceTest.actualizarSoloGuardaSismosDeLaFuente` |
+| RN-04 la fuente caída no borra | `SismoService.actualizar()` (catch) | `SismoServiceTest.siLaFuenteFallaConservaLosDatosYNoPublicaEventos`, `SismoServiceTest.estadoDelServicioReflejaElUltimoResultado` |
+| RN-05 solo fuente verificable | `FuenteSismosPort`; no hay endpoint de alta manual | `SismoServiceTest.actualizarSoloGuardaSismosDeLaFuente`, `SismoServiceTest.actualizarGuardaNuevosYPublicaSismoRegistrado` |
 | RN-06 solo la fuente corrige | `Sismo` sin setters; `actualizarCon` | `SismoTest.actualizarSinCambiosNoGeneraEvento`, `SismoTest.elAgregadoNoExponeSettersYConservaLaIdentidadAlCorregir` |
-| RN-07 UTC | `Sismo.tiempo` es `Instant` | `SismoTest.elInstanteSeConservaEnUtcSinPerderPrecision`; frontend `RN-07: el instante se muestra en hora de Ecuador` |
-| RN-08 clase por magnitud | `ClaseSismo.de(...)` | `SismoTest.clasificaLaMagnitudEnRojoNaranjaVerde`; frontend `RN-08: la clase se deriva de la magnitud en los límites` |
+| RN-07 UTC | `Sismo.tiempo` es `Instant` | `SismoTest.elInstanteSeConservaEnUtcSinPerderPrecision`, `SismoTest.noSePuedeCrearUnSismoSinHora`; frontend `RN-07: el instante se muestra en hora de Ecuador` |
+| RN-08 clase por magnitud | `ClaseSismo.de(...)` | `SismoTest.clasificaLaMagnitudEnRojoNaranjaVerde`, `SismoValueObjectsTest.laClaseSeDerivaDeLaMagnitudYSePuedeLeerPorEtiqueta`; frontend `RN-08: la clase se deriva de la magnitud en los límites` |
 | RN-09 ventana de 7 días | `SismoService.VENTANA` | `SismoServiceTest.listarSoloDevuelveLosUltimosSieteDias` |
-| RN-10 riesgo orientativo | Frontend (`Lectura y Riesgo`) | frontend `RN-10: el riesgo de réplicas respeta magnitud y tiempo` |
+| RN-10 riesgo orientativo | Frontend (`riesgoReplicas`) | frontend `RN-10: el riesgo de réplicas respeta magnitud y tiempo` |
 | RN-11 aviso preliminar | Frontend | frontend `RN-11: las vistas muestran el aviso preliminar y la referencia al IGEPN` |
 | RN-12 riesgo no es pronóstico | Frontend | frontend `RN-12: el riesgo se rotula como orientativo y no como pronóstico`, `RN-12: el riesgo solo se expresa con categorías cualitativas` |
 | RN-13 estado visible | `SismoService.ultimoError()`, `/api/estado` | `SismoServiceTest.estadoDelServicioReflejaElUltimoResultado`; frontend `RN-13: si fallan backend y USGS...`, `RN-13: la vista conserva los datos...` |
-| RN-14 email único | `Email`, `existePorEmail`, `unique` en `usuarios.email` | `UsuarioServiceTest.rechazaUnEmailDuplicado` |
-| RN-15 solo hash | `PasswordHash`, `PasswordHasherPort` | `UsuarioValueObjectsTest.elHashNoPuedeQuedarVacioNiExponerseEnTexto` |
-| RN-16 rol obligatorio y USUARIO por defecto | `Usuario.registrar(...)`, `Rol` | `UsuarioTest.registrarNormalizaYGeneraElEventoUsuarioRegistrado`, `UsuarioTest.soloElAdministradorTieneElRolPrivilegiado` |
-| RN-17 solo admin lista | `AuthController` + `@PreAuthorize` | `AuthSecurityTest.sinTokenNoSePuedeListarUsuarios`, `AuthSecurityTest.unUsuarioAutenticadoNoPuedeListarUsuarios`, `AuthSecurityTest.unAdministradorPuedeListarUsuarios` |
-| RN-18 JWT vigente | `JwtAuthFilter`, `SecurityConfig`, `JwtService` | `JwtServiceTest.generaYValidaUnTokenVigente`, `JwtServiceTest.rechazaUnTokenFirmadoConOtroSecreto`, `JwtServiceTest.rechazaUnTokenVencido`, `JwtServiceTest.rechazaUnTokenMalformado`, `AuthSecurityTest.unTokenInvalidoNoAutentica` |
+| RN-14 email único | `Email`, `existePorEmail`, `unique` en `usuarios.email` | `UsuarioServiceTest.rechazaUnEmailDuplicado`, `UsuarioValueObjectsTest.elEmailSeNormalizaYRechazaFormatosInvalidos`, `UsuarioServiceTest.buscarPorEmailNormalizaMayusculas` |
+| RN-15 solo hash | `PasswordHash`, `PasswordHasherPort` | `UsuarioValueObjectsTest.elHashNoPuedeQuedarVacioNiExponerseEnTexto`, `BCryptPasswordHasherTest`, `UsuarioServiceTest.loginConPasswordIncorrectaLanzaCredencialesInvalidas` |
+| RN-16 rol obligatorio y USUARIO por defecto | `Usuario.registrar(...)`, `Rol` | `UsuarioTest.registrarNormalizaYGeneraElEventoUsuarioRegistrado`, `UsuarioServiceTest.registraNormalizandoEmailYAsignandoRolUsuario`, `UsuarioValueObjectsTest.losRolesDelContextoSonLosTresDelNegocio`, `UsuarioTest.noSePuedeRegistrarSinFecha` |
+| RN-17 solo admin lista | `AuthController` + `@PreAuthorize` | `AuthSecurityTest.sinTokenNoSePuedeListarUsuarios`, `AuthSecurityTest.unUsuarioAutenticadoNoPuedeListarUsuarios`, `AuthSecurityTest.unAdministradorPuedeListarUsuarios`, `UsuarioTest.soloElAdministradorTieneElRolPrivilegiado`, `UsuarioServiceTest.listarTodosDevuelveLosUsuariosRegistrados` |
+| RN-18 JWT vigente | `JwtAuthFilter`, `SecurityConfig`, `JwtService`, `TokenPort` | `JwtServiceTest.generaYValidaUnTokenVigente`, `JwtServiceTest.rechazaUnTokenFirmadoConOtroSecreto`, `JwtServiceTest.rechazaUnTokenVencido`, `JwtServiceTest.rechazaUnTokenMalformado`, `AuthSecurityTest.unTokenInvalidoNoAutentica`, `UsuarioTest.credencialesCorrectasGeneranElEventoAccesoConcedido`, `UsuarioServiceTest.loginValidoDevuelveTokenYUsuario`, `UsuarioServiceTest.loginConPasswordIncorrectaLanzaCredencialesInvalidas`, `UsuarioServiceTest.loginConEmailInvalidoNoRevelaDetalles` |
 | RN-19 sesión para el mapa | `SecurityConfig` | `AuthSecurityTest.sinTokenNoSePuedeListarUsuarios`; frontend `RN-19: el mapa exige una sesión vigente antes de arrancar`, `RN-19: sin token vigente no se abre el mapa` |
 | RN-20 onda = alcance | Frontend | frontend `RN-20: el radio de la onda depende del tiempo y no de la magnitud`, `RN-20: el punto refuerza la magnitud y las zonas MMI usan su escala` |
 | RN-21 antigüedad por opacidad | `AntiguedadSismo.de(...)` | `SismoTest.calculaLaAntiguedadEnTresBuckets`; frontend `RN-21: la antigüedad usa los cortes de 1 h y 24 h` |
@@ -306,6 +306,7 @@ El dominio define los contratos; la infraestructura los implementa. La aplicaci�
 | `AuthSecurityTest` | 4 | Endpoints protegidos, roles y token inválido (RN-17/18/19). |
 | `JwtServiceTest` | 4 | Firma, vigencia y rechazo de JWT (RN-18). |
 | `DominioSinFrameworkTest` (usuarios) | 1 | Dominio de identidad sin Spring/JPA/JJWT. |
+| `BCryptPasswordHasherTest` | 3 | BCrypt: nunca texto plano, sal, coincidencia (RN-15). |
 
 Comandos:
 
@@ -320,7 +321,7 @@ cd sami-uce/frontend
 npm test
 ```
 
-**Resultado esperado:** 25 pruebas en `sami-sismos`, 31 en `sami-usuarios` y 13 en el frontend (69 en total), sin fallos. Los dominios se prueban con JUnit 5 puro: sin Spring, sin JPA y sin base de datos.
+**Resultado esperado:** 25 pruebas en `sami-sismos`, 34 en `sami-usuarios` y 13 en el frontend (72 en total), sin fallos. Los dominios se prueban con JUnit 5 puro: sin Spring, sin JPA y sin base de datos.
 
 **Contrato REST intacto.** El refactor no cambió rutas, JSON ni códigos: `GET /api/sismos`, `GET /api/sismos/{id}`, `GET /api/estado`, `POST /api/auth/registro` (201), `POST /api/auth/login` (200), `GET /api/auth/perfil`, `GET /api/auth/usuarios`; errores 400/401/404 con `message`.
 
