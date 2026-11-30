@@ -14,9 +14,9 @@ public record UsuarioDTO(
     public static UsuarioDTO de(Usuario u) {
         return new UsuarioDTO(
                 u.getId(),
-                u.getNombre(),
-                u.getEmail(),
-                u.getRol() == null ? null : u.getRol().name(),
+                u.getNombre().valor(),
+                u.getEmail().valor(),
+                u.getRol().name(),
                 u.getFechaRegistro()
         );
     }

@@ -1,6 +1,7 @@
 package com.sami.sismos.infrastructure.inbound.rest;
 
 import com.sami.sismos.application.service.SismoService;
+import com.sami.sismos.domain.model.ClaseSismo;
 import com.sami.sismos.infrastructure.inbound.rest.dto.RespuestaSismos;
 import com.sami.sismos.infrastructure.inbound.rest.dto.SismoVista;
 import org.springframework.http.HttpStatus;
@@ -47,8 +48,9 @@ public class SismoController {
                 .toList();
 
         Map<String, Long> conteo = new LinkedHashMap<>();
-        for (String c : List.of("rojo", "naranja", "verde")) {
-            conteo.put(c, sismos.stream().filter(s -> s.clase().equals(c)).count());
+        for (ClaseSismo claseSismo : ClaseSismo.values()) {
+            String etiqueta = claseSismo.etiqueta();
+            conteo.put(etiqueta, sismos.stream().filter(s -> s.clase().equals(etiqueta)).count());
         }
 
         Instant ultima = servicio.ultimaActualizacion();

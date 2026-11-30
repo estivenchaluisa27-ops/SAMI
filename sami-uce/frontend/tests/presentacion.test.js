@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+import { obtenerSismos } from "../assets/js/sismos-source.js";
+
+const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
+const leer = archivo => readFileSync(join(raiz, archivo), "utf8");
+
+test("RN-11: las vistas muestran el aviso preliminar y la referencia al IGEPN", () => {
+    for (const archivo of ["mapa-backend.html", "mapa-movil.html", "noticias.html"]) {
+        const html = leer(archivo);
+        assert.match(html, /preliminar/i, archivo + " debe indicar que el dato es preliminar");
+        assert.match(html, /IGEPN/, archivo + " debe citar al IGEPN");
+    }
+});
+
+test("RN-12: el riesgo se rotula como orientativo y no como pronóstico", () => {
+    for (const archivo of ["mapa-backend.html", "mapa-movil.html"]) {
+        const html = leer(archivo);
+        assert.match(html, /estimación orientativa/i);
+        assert.match(html, /no es un pronóstico ni una probabilidad/i);
+    }
+});
+
+test("RN-13: si fallan backend y USGS, la fuente no devuelve una lista vacía", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = async () => {
+        throw new Error("sin red");
+    };
+
+    try {
+        await assert.rejects(() => obtenerSismos(), /sin red/);
+    } finally {
+        globalThis.fetch = original;
+    }
+});
+
+test("RN-13: la vista conserva los datos y muestra el estado al fallar", () => {
+    const main = leer("assets/js/main.js");
+    assert.match(main, /Error al actualizar sismos\. Se reintentará automáticamente\./);
+
+    const inicio = main.indexOf("async function cargarSismos");
+    const fin = main.indexOf("async function arrancarCarga");
+    const bloque = main.slice(inicio, fin);
+    const captura = bloque.slice(bloque.indexOf("} catch (error)"));
+
+    assert.doesNotMatch(captura, /sismosActuales\s*=\s*\[\]/);
+    assert.doesNotMatch(captura, /features\s*:\s*\[\]/);
+});
+
+test("RN-19: el mapa exige una sesión vigente antes de arrancar", () => {
+    const main = leer("assets/js/main.js");
+
+    assert.match(main, /tokenVigente\(tokenSesion\)/);
+    assert.match(main, /limpiarSesion\(\)/);
+});

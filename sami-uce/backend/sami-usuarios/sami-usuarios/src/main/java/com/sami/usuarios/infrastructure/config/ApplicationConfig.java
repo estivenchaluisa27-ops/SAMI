@@ -2,6 +2,7 @@ package com.sami.usuarios.infrastructure.config;
 
 import com.sami.usuarios.application.service.UsuarioService;
 import com.sami.usuarios.domain.port.PasswordHasherPort;
+import com.sami.usuarios.domain.port.PublicadorEventosPort;
 import com.sami.usuarios.domain.port.TokenPort;
 import com.sami.usuarios.domain.port.UsuarioRepositoryPort;
 import org.springframework.context.annotation.Bean;
@@ -17,7 +18,8 @@ public class ApplicationConfig {
     @Bean
     public UsuarioService usuarioService(UsuarioRepositoryPort repositorio,
                                          PasswordHasherPort hasher,
-                                         TokenPort tokens) {
-        return new UsuarioService(repositorio, hasher, tokens);
+                                         TokenPort tokens,
+                                         PublicadorEventosPort publicador) {
+        return new UsuarioService(repositorio, hasher, tokens, publicador);
     }
 }

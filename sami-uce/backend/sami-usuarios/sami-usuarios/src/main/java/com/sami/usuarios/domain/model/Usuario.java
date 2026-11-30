@@ -1,45 +1,135 @@
 package com.sami.usuarios.domain.model;
 
+import com.sami.usuarios.domain.event.AccesoConcedido;
+import com.sami.usuarios.domain.event.EventoDominio;
+import com.sami.usuarios.domain.event.UsuarioRegistrado;
+import com.sami.usuarios.domain.port.PasswordHasherPort;
+
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 
 /**
- * Usuario del dominio. No depende de Spring ni de JPA.
- * El password que guarda es siempre un hash, nunca la contrasena en claro.
+ * Agregado raiz del contexto Identidad y Accesos.
+ *
+ * <p>Protege sus invariantes: nombre, email y hash son validos; el rol y la
+ * fecha de registro son obligatorios; la contrasena en claro nunca se guarda.
+ * El agregado registra sus eventos de dominio y la capa de aplicacion los
+ * publica despues de persistir.</p>
+ *
+ * <p>No depende de Spring, JPA ni Spring Security.</p>
  */
-public class Usuario {
+public final class Usuario {
 
-    private Long id;
-    private String nombre;
-    private String email;
-    private String password;
-    private Rol rol;
-    private Instant fechaRegistro;
+    private final Long id;
+    private final NombreUsuario nombre;
+    private final Email email;
+    private final PasswordHash password;
+    private final Rol rol;
+    private final Instant fechaRegistro;
+    private final List<EventoDominio> eventos = new ArrayList<>();
 
-    public Usuario() {
+    private Usuario(Long id,
+                    NombreUsuario nombre,
+                    Email email,
+                    PasswordHash password,
+                    Rol rol,
+                    Instant fechaRegistro) {
+        this.id = id;
+        this.nombre = Objects.requireNonNull(nombre, "El nombre es obligatorio");
+        this.email = Objects.requireNonNull(email, "El email es obligatorio");
+        this.password = Objects.requireNonNull(password, "El hash es obligatorio");
+        this.rol = Objects.requireNonNull(rol, "El rol es obligatorio");
+        if (fechaRegistro == null) {
+            throw new IllegalArgumentException("La fecha de registro es obligatoria");
+        }
+        this.fechaRegistro = fechaRegistro;
     }
 
-    public Usuario(String nombre, String email, String password, Rol rol) {
-        this.nombre = nombre;
-        this.email = email;
-        this.password = password;
-        this.rol = rol;
+    /**
+     * Fabrica de una cuenta nueva. El registro publico siempre crea USUARIO;
+     * los roles privilegiados requieren asignacion administrativa.
+     * Registra el evento UsuarioRegistrado.
+     */
+    public static Usuario registrar(NombreUsuario nombre,
+                                    Email email,
+                                    PasswordHash password,
+                                    Rol rol,
+                                    Instant fechaRegistro) {
+        Usuario usuario = new Usuario(null, nombre, email, password, rol, fechaRegistro);
+        usuario.eventos.add(new UsuarioRegistrado(email, rol, Instant.now()));
+        return usuario;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    /**
+     * Reconstruye un usuario ya persistido. No genera eventos: la rehidratacion
+     * no es un cambio de negocio.
+     */
+    public static Usuario rehidratar(Long id,
+                                     NombreUsuario nombre,
+                                     Email email,
+                                     PasswordHash password,
+                                     Rol rol,
+                                     Instant fechaRegistro) {
+        return new Usuario(id, nombre, email, password, rol, fechaRegistro);
+    }
 
-    public String getNombre() { return nombre; }
-    public void setNombre(String nombre) { this.nombre = nombre; }
+    /** Devuelve una copia con el id asignado por la persistencia. */
+    public Usuario conId(Long nuevoId) {
+        return new Usuario(nuevoId, nombre, email, password, rol, fechaRegistro);
+    }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    /**
+     * Verifica las credenciales contra el hash guardado. Si coinciden, registra
+     * el evento AccesoConcedido. El algoritmo concreto lo aporta el puerto.
+     */
+    public boolean credencialesCoinciden(String passwordEnClaro, PasswordHasherPort hasher) {
+        if (passwordEnClaro == null || passwordEnClaro.isBlank()) {
+            return false;
+        }
+        boolean coincide = hasher.coincide(passwordEnClaro, password.valor());
+        if (coincide) {
+            eventos.add(new AccesoConcedido(email, Instant.now()));
+        }
+        return coincide;
+    }
 
-    public String getPassword() { return password; }
-    public void setPassword(String password) { this.password = password; }
+    public boolean esAdministrador() {
+        return rol == Rol.ADMINISTRADOR;
+    }
 
-    public Rol getRol() { return rol; }
-    public void setRol(Rol rol) { this.rol = rol; }
+    /** Copia inmutable de los eventos pendientes de publicar. */
+    public List<EventoDominio> eventosDominio() {
+        return List.copyOf(eventos);
+    }
 
-    public Instant getFechaRegistro() { return fechaRegistro; }
-    public void setFechaRegistro(Instant fechaRegistro) { this.fechaRegistro = fechaRegistro; }
+    /** La aplicacion limpia los eventos una vez publicados. */
+    public void limpiarEventos() {
+        eventos.clear();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public NombreUsuario getNombre() {
+        return nombre;
+    }
+
+    public Email getEmail() {
+        return email;
+    }
+
+    public PasswordHash getPassword() {
+        return password;
+    }
+
+    public Rol getRol() {
+        return rol;
+    }
+
+    public Instant getFechaRegistro() {
+        return fechaRegistro;
+    }
 }

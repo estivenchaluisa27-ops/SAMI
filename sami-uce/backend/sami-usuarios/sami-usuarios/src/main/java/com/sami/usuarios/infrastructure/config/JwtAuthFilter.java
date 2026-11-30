@@ -1,5 +1,6 @@
 package com.sami.usuarios.infrastructure.config;
 
+import com.sami.usuarios.domain.model.Email;
 import com.sami.usuarios.domain.port.TokenPort;
 import com.sami.usuarios.domain.port.UsuarioRepositoryPort;
 import jakarta.servlet.FilterChain;
@@ -49,10 +50,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         try {
             String email = tokens.extraerEmail(token);
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                repositorio.buscarPorEmail(email).ifPresent(u -> {
+                Email correo = new Email(email);
+                repositorio.buscarPorEmail(correo).ifPresent(u -> {
                     var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + u.getRol().name()));
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
-                            u.getEmail(), null, authorities);
+                            u.getEmail().valor(), null, authorities);
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 });
             }

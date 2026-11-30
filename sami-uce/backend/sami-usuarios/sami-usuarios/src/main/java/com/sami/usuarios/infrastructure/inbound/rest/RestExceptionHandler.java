@@ -34,4 +34,12 @@ public class RestExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Map.of("message", e.getMessage()));
     }
+
+    /** Una invariante del dominio (email, nombre, hash) no se cumple. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> datosInvalidos(IllegalArgumentException e) {
+        String mensaje = e.getMessage() == null ? "Datos invalidos" : e.getMessage();
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", mensaje));
+    }
 }

@@ -18,8 +18,8 @@ export function bucketAntiguedad(tiempoMs, ahoraMs = Date.now()) {
     return 2;
 }
 
-export function riesgoReplicas(magnitud, tiempoMs) {
-    const horas = (Date.now() - tiempoMs) / UNA_HORA;
+export function riesgoReplicas(magnitud, tiempoMs, ahoraMs = Date.now()) {
+    const horas = (ahoraMs - tiempoMs) / UNA_HORA;
     if (magnitud >= 6 && horas <= 72) return "alto";
     if (magnitud >= 5 && horas <= 48) return "medio";
     if (magnitud >= 6) return "medio";

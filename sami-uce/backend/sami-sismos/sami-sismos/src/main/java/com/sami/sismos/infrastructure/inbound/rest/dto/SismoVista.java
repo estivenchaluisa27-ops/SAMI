@@ -8,17 +8,17 @@ import java.time.Instant;
 public record SismoVista(String id, double lat, double lng, double profundidad,
                          double mag, String lugar, long tiempo, String clase, int antiguedad) {
 
-    public static SismoVista de(Sismo s, Instant ahora) {
+    public static SismoVista de(Sismo sismo, Instant ahora) {
         return new SismoVista(
-                s.getIdUsgs(),
-                s.getLatitud() == null ? 0.0 : s.getLatitud(),
-                s.getLongitud() == null ? 0.0 : s.getLongitud(),
-                s.getProfundidad() == null ? 0.0 : s.getProfundidad(),
-                s.getMagnitud() == null ? 0.0 : s.getMagnitud(),
-                s.getLugar(),
-                s.getTiempo() == null ? 0L : s.getTiempo().toEpochMilli(),
-                s.clase(ahora),
-                s.bucketAntiguedad(ahora)
+                sismo.getId().valor(),
+                sismo.getCoordenada().latitud(),
+                sismo.getCoordenada().longitud(),
+                sismo.getProfundidad().kilometros(),
+                sismo.getMagnitud().valor(),
+                sismo.getLugar().valor(),
+                sismo.getTiempo().toEpochMilli(),
+                sismo.clase().etiqueta(),
+                sismo.antiguedad(ahora).bucket()
         );
     }
 }

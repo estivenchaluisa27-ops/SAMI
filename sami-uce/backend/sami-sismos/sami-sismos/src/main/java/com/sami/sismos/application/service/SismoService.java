@@ -1,7 +1,11 @@
 package com.sami.sismos.application.service;
 
+import com.sami.sismos.domain.event.EventoDominio;
+import com.sami.sismos.domain.model.ClaseSismo;
 import com.sami.sismos.domain.model.Sismo;
+import com.sami.sismos.domain.model.SismoId;
 import com.sami.sismos.domain.port.FuenteSismosPort;
+import com.sami.sismos.domain.port.PublicadorEventosPort;
 import com.sami.sismos.domain.port.SismoRepositoryPort;
 
 import java.time.Duration;
@@ -10,13 +14,14 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.logging.Logger;
 
 /**
  * Casos de uso del contexto Monitoreo Sismico.
- * No depende de Spring ni de JPA: solo del dominio y de sus puertos.
+ *
+ * <p>Orquesta el agregado Sismo y sus puertos; las reglas de negocio viven en
+ * el dominio. No depende de Spring ni de JPA.</p>
  */
 public class SismoService {
 
@@ -25,46 +30,68 @@ public class SismoService {
 
     private final FuenteSismosPort fuente;
     private final SismoRepositoryPort repositorio;
+    private final PublicadorEventosPort publicador;
 
     private volatile Instant ultimaActualizacion;
     private volatile String ultimoError;
 
-    public SismoService(FuenteSismosPort fuente, SismoRepositoryPort repositorio) {
+    public SismoService(FuenteSismosPort fuente,
+                        SismoRepositoryPort repositorio,
+                        PublicadorEventosPort publicador) {
         this.fuente = fuente;
         this.repositorio = repositorio;
+        this.publicador = publicador;
     }
 
     /**
      * Pide los sismos a la fuente, agrega los nuevos y corrige los que cambiaron.
      * Si la fuente falla no se borra nada: se mantienen los datos guardados.
+     * Los eventos se publican solo despues de persistir los cambios.
      */
     public synchronized void actualizar() {
         try {
             List<Sismo> recibidos = fuente.obtenerSemana();
 
             Instant desde = Instant.now().minus(VENTANA).minus(Duration.ofDays(1));
-            Map<String, Sismo> existentes = new HashMap<>();
+            Map<SismoId, Sismo> existentes = new HashMap<>();
             for (Sismo s : repositorio.buscarDesde(desde)) {
-                existentes.put(s.getIdUsgs(), s);
+                existentes.put(s.getId(), s);
             }
 
             List<Sismo> paraGuardar = new ArrayList<>();
+            List<EventoDominio> eventos = new ArrayList<>();
             int nuevos = 0;
             int corregidos = 0;
+
             for (Sismo recibido : recibidos) {
-                Sismo actual = existentes.get(recibido.getIdUsgs());
+                Sismo actual = existentes.get(recibido.getId());
                 if (actual == null) {
                     paraGuardar.add(recibido);
+                    eventos.addAll(recibido.eventosDominio());
                     nuevos++;
-                } else if (copiarSiCambio(recibido, actual)) {
-                    paraGuardar.add(actual);
-                    corregidos++;
+                } else {
+                    Optional<Sismo> actualizado = actual.actualizarCon(
+                            recibido.getMagnitud(),
+                            recibido.getLugar(),
+                            recibido.getCoordenada(),
+                            recibido.getProfundidad(),
+                            recibido.getTiempo());
+                    if (actualizado.isPresent()) {
+                        paraGuardar.add(actualizado.get());
+                        eventos.addAll(actualizado.get().eventosDominio());
+                        corregidos++;
+                    }
                 }
             }
 
             if (!paraGuardar.isEmpty()) {
                 repositorio.guardarTodos(paraGuardar);
             }
+            if (!eventos.isEmpty()) {
+                publicador.publicar(eventos);
+                paraGuardar.forEach(Sismo::limpiarEventos);
+            }
+
             ultimaActualizacion = Instant.now();
             ultimoError = null;
             log.info("USGS: " + recibidos.size() + " recibidos, " + nuevos
@@ -76,47 +103,22 @@ public class SismoService {
         }
     }
 
-    /** Copia los datos nuevos sobre el sismo guardado. Devuelve true si algo cambio. */
-    private boolean copiarSiCambio(Sismo nuevo, Sismo guardado) {
-        boolean cambio = false;
-        if (!Objects.equals(nuevo.getMagnitud(), guardado.getMagnitud())) {
-            guardado.setMagnitud(nuevo.getMagnitud());
-            cambio = true;
-        }
-        if (!Objects.equals(nuevo.getLugar(), guardado.getLugar())) {
-            guardado.setLugar(nuevo.getLugar());
-            cambio = true;
-        }
-        if (!Objects.equals(nuevo.getLatitud(), guardado.getLatitud())) {
-            guardado.setLatitud(nuevo.getLatitud());
-            cambio = true;
-        }
-        if (!Objects.equals(nuevo.getLongitud(), guardado.getLongitud())) {
-            guardado.setLongitud(nuevo.getLongitud());
-            cambio = true;
-        }
-        if (!Objects.equals(nuevo.getProfundidad(), guardado.getProfundidad())) {
-            guardado.setProfundidad(nuevo.getProfundidad());
-            cambio = true;
-        }
-        if (!Objects.equals(nuevo.getTiempo(), guardado.getTiempo())) {
-            guardado.setTiempo(nuevo.getTiempo());
-            cambio = true;
-        }
-        return cambio;
-    }
-
     /** Sismos de la ultima semana, con filtros opcionales por clase y magnitud minima. */
     public List<Sismo> listar(String clase, Double magMin) {
         Instant ahora = Instant.now();
+        ClaseSismo filtro = clase == null ? null : ClaseSismo.desdeEtiqueta(clase);
         return repositorio.buscarDesde(ahora.minus(VENTANA)).stream()
-                .filter(s -> clase == null || s.clase(ahora).equals(clase))
-                .filter(s -> magMin == null || (s.getMagnitud() != null && s.getMagnitud() >= magMin))
+                .filter(s -> filtro == null || s.clase() == filtro)
+                .filter(s -> magMin == null || s.getMagnitud().alMenos(magMin))
                 .toList();
     }
 
     public Optional<Sismo> buscar(String idUsgs) {
-        return repositorio.buscarPorIdUsgs(idUsgs);
+        try {
+            return repositorio.buscarPorId(new SismoId(idUsgs));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     /** Cuantos sismos hay guardados en total (todo el historial). */

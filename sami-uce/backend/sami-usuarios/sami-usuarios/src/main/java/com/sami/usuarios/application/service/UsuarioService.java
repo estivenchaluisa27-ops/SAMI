@@ -1,12 +1,17 @@
 package com.sami.usuarios.application.service;
 
 import com.sami.usuarios.application.result.SesionIniciada;
+import com.sami.usuarios.domain.event.EventoDominio;
 import com.sami.usuarios.domain.exception.CredencialesInvalidasException;
 import com.sami.usuarios.domain.exception.UsuarioNoEncontradoException;
 import com.sami.usuarios.domain.exception.UsuarioYaExisteException;
+import com.sami.usuarios.domain.model.Email;
+import com.sami.usuarios.domain.model.NombreUsuario;
+import com.sami.usuarios.domain.model.PasswordHash;
 import com.sami.usuarios.domain.model.Rol;
 import com.sami.usuarios.domain.model.Usuario;
 import com.sami.usuarios.domain.port.PasswordHasherPort;
+import com.sami.usuarios.domain.port.PublicadorEventosPort;
 import com.sami.usuarios.domain.port.TokenPort;
 import com.sami.usuarios.domain.port.UsuarioRepositoryPort;
 
@@ -15,54 +20,76 @@ import java.util.List;
 
 /**
  * Casos de uso del contexto Identidad y Accesos.
- * No depende de Spring, JPA ni Spring Security: solo del dominio y sus puertos.
+ *
+ * <p>Orquesta el agregado Usuario y sus puertos; las reglas de negocio viven en
+ * el dominio. No depende de Spring, JPA ni Spring Security.</p>
  */
 public class UsuarioService {
 
     private final UsuarioRepositoryPort repositorio;
     private final PasswordHasherPort hasher;
     private final TokenPort tokens;
+    private final PublicadorEventosPort publicador;
 
     public UsuarioService(UsuarioRepositoryPort repositorio,
                           PasswordHasherPort hasher,
-                          TokenPort tokens) {
+                          TokenPort tokens,
+                          PublicadorEventosPort publicador) {
         this.repositorio = repositorio;
         this.hasher = hasher;
         this.tokens = tokens;
+        this.publicador = publicador;
     }
 
+    /**
+     * Registra una cuenta nueva. Valida los datos con los objetos de valor,
+     * delega el hash al puerto y publica UsuarioRegistrado tras persistir.
+     */
     public Usuario registrar(String nombre, String email, String password) {
-        String emailNormalizado = normalizar(email);
-        if (repositorio.existePorEmail(emailNormalizado)) {
+        Email correo = new Email(email);
+        if (repositorio.existePorEmail(correo)) {
             throw new UsuarioYaExisteException("Ya existe un usuario con ese email");
         }
 
-        Usuario usuario = new Usuario(
-                nombre.trim(),
-                emailNormalizado,
-                hasher.hashear(password),
-                Rol.USUARIO
+        Usuario usuario = Usuario.registrar(
+                new NombreUsuario(nombre),
+                correo,
+                new PasswordHash(hasher.hashear(password)),
+                Rol.USUARIO,
+                Instant.now()
         );
-        // El registro publico siempre crea USUARIO; los roles privilegiados
-        // requieren asignacion administrativa (propuesta, no implementada aun).
-        usuario.setFechaRegistro(Instant.now());
-        return repositorio.guardar(usuario);
+
+        Usuario guardado = repositorio.guardar(usuario);
+        publicarEventos(usuario);
+        return guardado;
     }
 
+    /**
+     * Verifica las credenciales y emite un token. El agregado decide si las
+     * credenciales coinciden; la aplicacion solo traduce a token y evento.
+     */
     public SesionIniciada login(String email, String password) {
-        Usuario usuario = repositorio.buscarPorEmail(normalizar(email))
+        Email correo = emailDeLogin(email);
+        Usuario usuario = repositorio.buscarPorEmail(correo)
                 .orElseThrow(() -> new CredencialesInvalidasException("Credenciales invalidas"));
 
-        if (!hasher.coincide(password, usuario.getPassword())) {
+        if (!usuario.credencialesCoinciden(password, hasher)) {
             throw new CredencialesInvalidasException("Credenciales invalidas");
         }
 
-        String token = tokens.generar(usuario.getEmail(), usuario.getRol().name());
+        String token = tokens.generar(usuario.getEmail().valor(), usuario.getRol().name());
+        publicarEventos(usuario);
         return new SesionIniciada(token, "Bearer", usuario);
     }
 
     public Usuario buscarPorEmail(String email) {
-        return repositorio.buscarPorEmail(normalizar(email))
+        Email correo;
+        try {
+            correo = new Email(email);
+        } catch (IllegalArgumentException e) {
+            throw new UsuarioNoEncontradoException("Usuario no encontrado");
+        }
+        return repositorio.buscarPorEmail(correo)
                 .orElseThrow(() -> new UsuarioNoEncontradoException("Usuario no encontrado"));
     }
 
@@ -70,7 +97,19 @@ public class UsuarioService {
         return repositorio.listarTodos();
     }
 
-    private String normalizar(String email) {
-        return email == null ? null : email.toLowerCase().trim();
+    private Email emailDeLogin(String email) {
+        try {
+            return new Email(email);
+        } catch (IllegalArgumentException e) {
+            throw new CredencialesInvalidasException("Credenciales invalidas");
+        }
+    }
+
+    private void publicarEventos(Usuario usuario) {
+        List<EventoDominio> eventos = usuario.eventosDominio();
+        if (!eventos.isEmpty()) {
+            publicador.publicar(eventos);
+            usuario.limpiarEventos();
+        }
     }
 }

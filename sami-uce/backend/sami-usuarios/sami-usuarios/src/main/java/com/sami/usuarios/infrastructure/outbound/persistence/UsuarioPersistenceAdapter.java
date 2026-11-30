@@ -1,15 +1,19 @@
 package com.sami.usuarios.infrastructure.outbound.persistence;
 
+import com.sami.usuarios.domain.model.Email;
+import com.sami.usuarios.domain.model.NombreUsuario;
+import com.sami.usuarios.domain.model.PasswordHash;
 import com.sami.usuarios.domain.model.Usuario;
 import com.sami.usuarios.domain.port.UsuarioRepositoryPort;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * Adaptador de salida: implementa el puerto del dominio usando Spring Data JPA.
- * Traduce entre el modelo de dominio y la entidad de persistencia.
+ * Traduce entre el agregado Usuario y la entidad de persistencia.
  */
 @Repository
 public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
@@ -21,8 +25,8 @@ public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
     }
 
     @Override
-    public Optional<Usuario> buscarPorEmail(String email) {
-        return repositorio.findByEmail(email).map(this::aDominio);
+    public Optional<Usuario> buscarPorEmail(Email email) {
+        return repositorio.findByEmail(email.valor()).map(this::aDominio);
     }
 
     @Override
@@ -31,8 +35,8 @@ public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
     }
 
     @Override
-    public boolean existePorEmail(String email) {
-        return repositorio.existsByEmail(email);
+    public boolean existePorEmail(Email email) {
+        return repositorio.existsByEmail(email.valor());
     }
 
     @Override
@@ -50,21 +54,24 @@ public class UsuarioPersistenceAdapter implements UsuarioRepositoryPort {
     }
 
     private Usuario aDominio(UsuarioJpaEntity entidad) {
-        Usuario usuario = new Usuario();
-        usuario.setId(entidad.getId());
-        usuario.setNombre(entidad.getNombre());
-        usuario.setEmail(entidad.getEmail());
-        usuario.setPassword(entidad.getPassword());
-        usuario.setRol(entidad.getRol());
-        usuario.setFechaRegistro(entidad.getFechaRegistro());
-        return usuario;
+        Instant fechaRegistro = entidad.getFechaRegistro() == null
+                ? Instant.now()
+                : entidad.getFechaRegistro();
+        return Usuario.rehidratar(
+                entidad.getId(),
+                new NombreUsuario(entidad.getNombre()),
+                new Email(entidad.getEmail()),
+                new PasswordHash(entidad.getPassword()),
+                entidad.getRol(),
+                fechaRegistro
+        );
     }
 
     private void copiarAEntidad(Usuario usuario, UsuarioJpaEntity entidad) {
         entidad.setId(usuario.getId());
-        entidad.setNombre(usuario.getNombre());
-        entidad.setEmail(usuario.getEmail());
-        entidad.setPassword(usuario.getPassword());
+        entidad.setNombre(usuario.getNombre().valor());
+        entidad.setEmail(usuario.getEmail().valor());
+        entidad.setPassword(usuario.getPassword().valor());
         entidad.setRol(usuario.getRol());
         entidad.setFechaRegistro(usuario.getFechaRegistro());
     }

@@ -45,14 +45,17 @@ Este documento especifica **qué** se construirá (RF), **con qué calidad** (RN
 | LOPDP | Ley Orgánica de Protección de Datos Personales (Ecuador) |
 | ChatProvider | Interfaz que abstrae el proveedor LLM de ORION |
 
+**Lenguaje ubicuo del dominio implementado.** Los términos del negocio se escriben igual en el código: `Sismo`, `SismoId`, `Magnitud`, `Coordenada`, `Profundidad`, `Lugar`, `ClaseSismo`, `AntiguedadSismo`, `Usuario`, `Email`, `NombreUsuario`, `PasswordHash` y `Rol`. Las reglas viven dentro del agregado que las protege, no en el controlador; los eventos se publican solo después de persistir. El glosario completo, con definición, símbolo, contexto e invariante, está en [`docs/DDD-MODELO-DOMINIO.md`](DDD-MODELO-DOMINIO.md) y en [05 - Lenguaje ubicuo](https://uce-sami.atlassian.net/wiki/external/M2Y1OWMwYjQ1YmI4NDYzYjgzZGU2MTAyNzdlZTA3OTM).
+
 ### 2.4 Referencias
 
 1. `Plan/SAMI_Plan_Maestro.pdf` — visión, funcionalidades, stack, fases F1-F7, equipo.
 2. `docs/EVALUACION-SAMI.md` rev. 4 — verificación free-tier, estudio competitivo, UI/UX, riesgos, recomendaciones.
 3. Prototipos funcionales: `mapa-movil.html` (móvil, 927 líneas) y `Plan/mapa-mejorado.html` (escritorio).
 4. USGS Earthquake API (GeoJSON, sin key) · IGEPN CSV `portal/eventos/www/events.csv` (indocumentado) · Firebase FCM · MapLibre GL JS v5.
-5. Confluence público del proyecto: [11 - Arquitectura](https://uce-sami.atlassian.net/wiki/external/MDNhMWMyZjBkNTFiNGNkMTg4OWJiMjdjYmU0NzE1MGI) · [12 - Decisiones (ADR)](https://uce-sami.atlassian.net/wiki/external/ZTFjNzBjZTI0YjQ0NDFkZmJlZDkxM2ZmMDI2Zjc4NmI).
+5. Confluence público del proyecto: [05 - Lenguaje ubicuo](https://uce-sami.atlassian.net/wiki/external/M2Y1OWMwYjQ1YmI4NDYzYjgzZGU2MTAyNzdlZTA3OTM) · [07 - Subdominios](https://uce-sami.atlassian.net/wiki/external/YzExYWFmOTJjODhiNDk2NmIzMTA3YzMwMDEzNTk0NDU) · [08 - Contextos y mapa](https://uce-sami.atlassian.net/wiki/external/NDYxYTg0NjUxODhlNDM2ZmEyYzRlNDFjZTAwNWI3ZTI) · [09 - Modelo táctico](https://uce-sami.atlassian.net/wiki/external/YzgwZjU3MWY4NjdhNDEwOGI5N2IyMzllZDZiZTk2NDU) · [10 - Eventos de dominio](https://uce-sami.atlassian.net/wiki/external/NDI2YzUzZGU1MjlkNGIwNThiMTE1ZTRmMDg4YTFiZjc) · [11 - Arquitectura](https://uce-sami.atlassian.net/wiki/external/MDNhMWMyZjBkNTFiNGNkMTg4OWJiMjdjYmU0NzE1MGI) · [12 - Decisiones (ADR)](https://uce-sami.atlassian.net/wiki/external/ZTFjNzBjZTI0YjQ0NDFkZmJlZDkxM2ZmMDI2Zjc4NmI).
 6. Diseño UI público: [Figma — SAMI UCE (Diseño UI)](https://www.figma.com/design/MNegEmwWz9h01d81VMUdYH/SAMI---UCE--Dise%C3%B1o-UI-?m=auto&t=QzyyIm3PS2yHKVm0-1).
+7. Modelo de dominio local: [`docs/DDD-MODELO-DOMINIO.md`](DDD-MODELO-DOMINIO.md).
 
 ### 2.5 Supuestos y restricciones
 
@@ -257,7 +260,48 @@ Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta 
 - [11 - Arquitectura](https://uce-sami.atlassian.net/wiki/external/MDNhMWMyZjBkNTFiNGNkMTg4OWJiMjdjYmU0NzE1MGI)
 - [12 - Decisiones (ADR)](https://uce-sami.atlassian.net/wiki/external/ZTFjNzBjZTI0YjQ0NDFkZmJlZDkxM2ZmMDI2Zjc4NmI)
 
-### 6.2 Componentes
+### 6.2 Modelo de dominio (DDD)
+
+**Contextos delimitados.** El backend se divide en dos contextos con modelo propio; el frontend es un tercer contexto de presentación. Ningún objeto de dominio cruza una frontera: solo DTO, JSON y tokens.
+
+| Contexto | Tipo | Módulo | Modelo propio | Datos que posee |
+|---|---|---|---|---|
+| Monitoreo Sísmico | Backend | `sami-sismos` · :8081 | Agregado `Sismo` | Tabla `sismos` |
+| Identidad y Accesos | Backend | `sami-usuarios` · :8082 | Agregado `Usuario` | Tabla `usuarios` |
+| Lectura y Riesgo | Presentación | `frontend` · :5500 | Modelo de vista JS | JWT en `localStorage` |
+
+**Subdominios.** El core es la **lectura sísmica ciudadana** (frontend); la **ingesta del catálogo** y la **resiliencia del servicio** son subdominios de soporte (`sami-sismos`); la **identidad y el acceso**, la **cartografía** y la **persistencia** son genéricos.
+
+**Agregados, objetos de valor y eventos.**
+
+| Agregado | Identidad | Objetos de valor | Invariantes principales | Eventos |
+|---|---|---|---|---|
+| `Sismo` | `SismoId` (id de la fuente) | `Magnitud`, `Coordenada`, `Profundidad`, `Lugar` | Id, magnitud, coordenada, profundidad y hora obligatorios y válidos; la corrección conserva el id; clase y antigüedad derivadas, no persistidas. | `SismoRegistrado`, `SismoCorregido` |
+| `Usuario` | `Long` técnico; `Email` como identidad natural única | `Email`, `NombreUsuario`, `PasswordHash`; enum `Rol` | Email normalizado y único; la contraseña en claro nunca se guarda; el registro público asigna `USUARIO`; las credenciales se verifican contra el hash. | `UsuarioRegistrado`, `AccesoConcedido` |
+
+**Context Map.**
+
+```text
+[USGS] --ACL: UsgsClient--> [Monitoreo Sísmico]
+                                  |
+                                  | Published Language: /api/sismos, /api/estado
+                                  v
+                         [Lectura y Riesgo (PWA)]
+                                  ^
+                                  | Published Language: /api/auth/* + JWT
+                                  |
+                        [Identidad y Accesos]
+
+Monitoreo Sísmico  <-- Separate Ways -->  Identidad y Accesos
+        \                                      /
+         \-- PostgreSQL compartido, tablas separadas --/
+```
+
+**Eventos.** El agregado registra el hecho; la aplicación persiste y solo después publica con `PublicadorEventosPort`. Rehidratar no genera eventos y un fallo de persistencia no publica nada. El adaptador académico es `PublicadorEventosLogger`; se puede sustituir por una cola o un bus sin tocar dominio ni aplicación.
+
+**Trazabilidad.** Glosario término ↔ símbolo ↔ invariante, agregados, Context Map, eventos y reglas RN-01 a RN-21 en [`docs/DDD-MODELO-DOMINIO.md`](DDD-MODELO-DOMINIO.md). Páginas públicas: [05](https://uce-sami.atlassian.net/wiki/external/M2Y1OWMwYjQ1YmI4NDYzYjgzZGU2MTAyNzdlZTA3OTM) · [07](https://uce-sami.atlassian.net/wiki/external/YzExYWFmOTJjODhiNDk2NmIzMTA3YzMwMDEzNTk0NDU) · [08](https://uce-sami.atlassian.net/wiki/external/NDYxYTg0NjUxODhlNDM2ZmEyYzRlNDFjZTAwNWI3ZTI) · [09](https://uce-sami.atlassian.net/wiki/external/YzgwZjU3MWY4NjdhNDEwOGI5N2IyMzllZDZiZTk2NDU) · [10](https://uce-sami.atlassian.net/wiki/external/NDI2YzUzZGU1MjlkNGIwNThiMTE1ZTRmMDg4YTFiZjc).
+
+### 6.3 Componentes
 
 ```
 Cliente PWA (móvil/escritorio, frontend estático :5500)
@@ -284,7 +328,7 @@ sami-sismos :8081                 sami-usuarios :8082
 
 Los módulos Alertas, ORION, Infografía y Noticias del plan original son **hoja de ruta**; el MVP entregado implementa Monitoreo Sísmico e Identidad y Accesos.
 
-### 6.3 Modelo de datos (esqueleto)
+### 6.4 Modelo de datos (esqueleto)
 
 | Entidad | Campos clave | Notas |
 |---|---|---|
@@ -302,7 +346,7 @@ Retención: ubicación efímera con TTL corto; sin almacenar ubicaciones histór
 
 **Implementado en el MVP:** tablas `sismos` (id de fuente, magnitud, lugar, latitud, longitud, profundidad, hora) y `usuarios` (id, nombre, email, hash, rol, fecha de registro). El resto del esqueleto es hoja de ruta.
 
-### 6.4 API (mínimo)
+### 6.5 API (mínimo)
 
 | Endpoint | Método | Propósito |
 |---|---|---|
@@ -320,7 +364,7 @@ Contratos documentados con OpenAPI (springdoc); el adapter IGEPN lleva **test de
 
 **Implementado y verificado en el MVP:** `GET /api/sismos`, `GET /api/sismos/{id}`, `GET /api/estado`, `POST /api/auth/registro` (201), `POST /api/auth/login` (200), `GET /api/auth/perfil` y `GET /api/auth/usuarios`. Los errores de negocio responden 400, 401 o 404 con un campo `message`.
 
-### 6.5 Despliegue (D7)
+### 6.6 Despliegue (D7)
 
 **Propuesta:** dos servicios web (`sami-sismos` y `sami-usuarios`) en **Render free** (512 MB / 0,1 CPU cada uno; sleep a los 15 min idle — aceptar cold start ~1 min en demo y documentarlo; keep-alive opcional con cron externo gratuito si el sílabo lo permite) + **PostgreSQL gestionada free en Neon o Supabase** (evitar Postgres free de Render: expira a los 30 días). CI con GitHub Actions (build + tests + lint). Docker multi-stage para portabilidad. **No** registrar tarjetas antes de confirmar el sílabo (S3).
 
