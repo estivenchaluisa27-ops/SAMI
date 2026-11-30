@@ -3,7 +3,7 @@
 ## Ramas
 
 - `main`: protegida, siempre verde.
-- `feature/<tema>`, `fix/<tema>`, `chore/<tema>`. Vida máxima 1-3 días. Borrar tras merge.
+- `feature/<tema>`, `fix/<tema>`, `chore/<tema>`, `test/<tema>`, `docs/<tema>`. Vida máxima 1-3 días. Borrar tras merge.
 
 ## Pull Requests
 
