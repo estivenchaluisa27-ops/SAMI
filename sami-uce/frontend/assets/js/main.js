@@ -3,7 +3,7 @@
 // =====================================================
 import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
-import { limpiarSesion, tokenVigente } from "./session.js";
+import { limpiarSesion, rolDelToken, tokenVigente } from "./session.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
 import { mostrarError, ocultarDetalle as ocultarDetallePanel, ocultarPanelMovil, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarPanelFlotante, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
 import { bucketAntiguedad } from "./semaphore.js";
@@ -24,9 +24,17 @@ if (!tokenSesion || !usuarioGuardado || !tokenVigente(tokenSesion)) {
     // Sí inició sesión → mostrar saludo en el panel
     try {
         const u = JSON.parse(usuarioGuardado);
+        // El rol del JWT es el firmado; localStorage solo aporta el nombre.
+        const rolSesion = rolDelToken(tokenSesion) || u.rol;
         document.getElementById("user-nombre").textContent = u.nombre;
-        document.getElementById("user-rol").textContent = u.rol;
+        document.getElementById("user-rol").textContent = rolSesion;
         document.getElementById("user-info").style.display = "block";
+
+        // El panel administrativo solo se enlaza para el rol ADMINISTRADOR.
+        if (rolSesion === "ADMINISTRADOR") {
+            const btnAdmin = document.getElementById("btn-admin");
+            if (btnAdmin) btnAdmin.classList.add("visible");
+        }
     } catch (e) {
         console.warn("Error al leer datos de sesión:", e);
         limpiarSesion();

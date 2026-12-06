@@ -4,6 +4,8 @@
 
 export const URL_USGS = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_week.geojson";
 export const URL_API = "http://localhost:8081/api/sismos";
+export const URL_API_FAMILIA = "http://localhost:8083";
+export const URL_API_ALERTAS = "http://localhost:8084";
 export const REFRESCO_MS = 60 * 1000;
 export const UNA_HORA = 60 * 60 * 1000;
 export const UN_DIA = 24 * UNA_HORA;

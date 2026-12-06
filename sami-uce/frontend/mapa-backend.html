@@ -457,6 +457,30 @@
             transform: translateY(-1px);
         }
 
+        /* --- PANEL ADMINISTRATIVO (solo rol ADMINISTRADOR) --- */
+        #btn-admin {
+            display: none;
+            margin-top: 10px;
+            width: 100%;
+            padding: 8px;
+            background: rgba(45, 212, 191, 0.12);
+            border: 1px solid rgba(45, 212, 191, 0.35);
+            border-radius: 8px;
+            color: #5eead4;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-align: center;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        #btn-admin.visible { display: block; }
+
+        #btn-admin:hover {
+            background: rgba(45, 212, 191, 0.22);
+            transform: translateY(-1px);
+        }
+
         /* --- M4: MARCADOR DEL USUARIO (pin SVG blanco con núcleo rojo) --- */
         .marcador-usuario {
             width: 24px;
@@ -844,6 +868,7 @@
                     <div class="saludo">Hola, <span id="user-nombre">-</span></div>
                     <div class="rol">Rol: <span id="user-rol">-</span></div>
                     <a id="btn-noticias" href="noticias.html">Ver noticias</a>
+                    <a id="btn-admin" href="admin.html">Panel administrativo</a>
                     <button id="btn-cerrar-sesion">Cerrar sesión</button>
                 </div>
 

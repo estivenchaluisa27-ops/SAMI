@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAMI · Panel administrativo</title>
+<style>
+    :root {
+        --bg: #050a14;
+        --panel: #0b1526;
+        --panel-2: #0f1d33;
+        --border: rgba(140, 170, 220, 0.2);
+        --text: #e8eefb;
+        --soft: #8fa0c0;
+        --accent: #2f81f7;
+        --teal: #2dd4bf;
+        --green: #2ecc71;
+        --amber: #ff9f1c;
+        --red: #ff4136;
+        --gray: #6b7a90;
+        --radius: 18px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+        background:
+            radial-gradient(circle at 15% 0%, rgba(47, 129, 247, 0.14), transparent 38%),
+            radial-gradient(circle at 85% 8%, rgba(45, 212, 191, 0.08), transparent 32%),
+            var(--bg);
+        color: var(--text);
+        min-height: 100vh;
+        padding: 24px;
+        letter-spacing: -0.01em;
+        /* El guard de administrador muestra el cuerpo solo si la sesión es válida. */
+        visibility: hidden;
+    }
+
+    .top {
+        max-width: 1400px;
+        margin: 0 auto 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
+
+    .brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+
+    .logo {
+        font-size: 30px;
+        font-weight: 800;
+        letter-spacing: 0.16em;
+        background: linear-gradient(90deg, #60a5fa, #2dd4bf);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    .tag { color: var(--soft); font-size: 13px; }
+
+    .status { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .chip {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 7px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        color: var(--soft);
+        background: rgba(15, 29, 51, 0.7);
+    }
+
+    .chip.ok { color: #5eead4; border-color: rgba(45, 212, 191, 0.4); }
+    .chip.error { color: #fca5a5; border-color: rgba(255, 65, 54, 0.4); }
+
+    .barra {
+        max-width: 1400px;
+        margin: 0 auto 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .volver {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: #9dc2ff;
+        background: rgba(47, 129, 247, 0.12);
+        border: 1px solid rgba(47, 129, 247, 0.35);
+        border-radius: 999px;
+        padding: 8px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background 0.2s;
+    }
+
+    .volver:hover { background: rgba(47, 129, 247, 0.22); }
+
+    .badge-admin {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #fbbf24;
+        background: rgba(251, 191, 36, 0.1);
+        border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
+    .sesion {
+        margin-left: auto;
+        color: var(--soft);
+        font-size: 12px;
+    }
+
+    .aviso {
+        border-left: 3px solid rgba(251, 191, 36, 0.6);
+        background: rgba(251, 191, 36, 0.06);
+        padding: 10px 12px;
+        border-radius: 8px;
+        margin: 10px 0;
+    }
+
+    .grid {
+        max-width: 1400px;
+        margin: 0 auto;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+        gap: 18px;
+    }
+
+    .card {
+        background: linear-gradient(180deg, rgba(15, 29, 51, 0.92), rgba(8, 17, 31, 0.96));
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    }
+
+    .card h2 {
+        font-size: 17px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+    }
+
+    .port {
+        font-size: 10px;
+        color: var(--soft);
+        border: 1px solid var(--border);
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-weight: 500;
+        letter-spacing: 0;
+    }
+
+    h3 { font-size: 13px; margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; }
+
+    .hint { color: var(--soft); font-size: 12px; line-height: 1.55; }
+
+    details { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
+
+    summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #cbd5e1; margin-bottom: 10px; }
+
+    label {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--soft);
+        margin-bottom: 12px;
+        font-weight: 500;
+    }
+
+    label.check { flex-direction: row; align-items: center; gap: 8px; color: #cbd5e1; }
+
+    label.check input { width: 16px; height: 16px; accent-color: var(--accent); }
+
+    input, select {
+        width: 100%;
+        background: #08111f;
+        border: 1px solid var(--border);
+        color: var(--text);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font: inherit;
+        font-size: 13px;
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus, select:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(47, 129, 247, 0.15);
+    }
+
+    button {
+        font: inherit;
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 14px;
+        background: #1e293b;
+        color: var(--text);
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 13px;
+        transition: filter 0.2s, transform 0.1s;
+    }
+
+    button:hover { filter: brightness(1.18); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: linear-gradient(135deg, #2f81f7, #2563eb); color: #fff; }
+    button.danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    button.small { padding: 7px 10px; font-size: 12px; }
+    button.ghost { background: transparent; border: 1px solid var(--border); color: var(--soft); }
+
+    .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .result {
+        background: rgba(2, 6, 23, 0.5);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 14px;
+        margin-top: 12px;
+    }
+
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 999px;
+        padding: 3px 9px;
+        font-size: 10.5px;
+        font-weight: 700;
+        border: 1px solid var(--border);
+        white-space: nowrap;
+    }
+
+    .badge.verde { color: #5eead4; background: rgba(45, 212, 191, 0.1); border-color: rgba(45, 212, 191, 0.35); }
+    .badge.ambar { color: #fbbf24; background: rgba(251, 191, 36, 0.1); border-color: rgba(251, 191, 36, 0.3); }
+    .badge.gris { color: #94a3b8; background: rgba(148, 163, 184, 0.1); border-color: rgba(148, 163, 184, 0.25); }
+    .badge.rojo { color: #fca5a5; background: rgba(255, 65, 54, 0.1); border-color: rgba(255, 65, 54, 0.3); }
+    .badge.azul { color: #93c5fd; background: rgba(47, 129, 247, 0.1); border-color: rgba(47, 129, 247, 0.3); }
+
+    .members { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+
+    .member {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        background: rgba(15, 23, 42, 0.5);
+    }
+
+    .member-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .coords {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 11px;
+        color: #7dd3fc;
+        word-break: break-all;
+    }
+
+    .token {
+        margin-top: 8px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(251, 191, 36, 0.08);
+        border: 1px dashed rgba(251, 191, 36, 0.4);
+        color: #fbbf24;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-align: center;
+        font-size: 16px;
+    }
+
+    .list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+
+    .item {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 11px;
+        background: rgba(2, 6, 23, 0.4);
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+    }
+
+    .log-card { grid-column: 1 / -1; }
+
+    .log { max-height: 320px; overflow: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+
+    .log-item {
+        border-left: 3px solid var(--green);
+        background: rgba(2, 6, 23, 0.55);
+        padding: 8px 10px;
+        border-radius: 8px;
+    }
+
+    .log-item.error { border-left-color: var(--red); }
+
+    .log-head { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--soft); flex-wrap: wrap; }
+    .log-head code { color: #7dd3fc; }
+    .log-head .metodo { font-weight: 700; color: #93c5fd; }
+    .log-head .status { margin-left: auto; font-weight: 700; color: var(--green); }
+    .log-item.error .status { color: var(--red); }
+
+    .log pre {
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 10.5px;
+        color: #cbd5e1;
+        margin-top: 6px;
+        max-height: 150px;
+        overflow: auto;
+    }
+
+    .toast {
+        position: fixed;
+        bottom: 22px;
+        left: 50%;
+        transform: translate(-50%, 20px);
+        opacity: 0;
+        pointer-events: none;
+        background: #0f1d33;
+        border: 1px solid var(--border);
+        color: var(--text);
+        padding: 12px 18px;
+        border-radius: 12px;
+        font-size: 13px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        transition: 0.25s;
+        z-index: 50;
+        max-width: 90vw;
+    }
+
+    .toast.visible { opacity: 1; transform: translate(-50%, 0); }
+    .toast.error { border-color: rgba(255, 65, 54, 0.5); color: #fca5a5; }
+
+    .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header class="top">
+    <div class="brand">
+        <span class="logo">SAMI</span>
+        <span class="tag">Panel administrativo · Familia/SOS + Alertas</span>
+    </div>
+    <div class="status">
+        <span id="status-familia" class="chip">Familia :8083 · comprobando…</span>
+        <span id="status-alertas" class="chip">Alertas :8084 · comprobando…</span>
+    </div>
+</header>
+
+<nav class="barra" aria-label="Navegación del panel administrativo">
+    <a class="volver" href="mapa-backend.html">← Volver al mapa 3D</a>
+    <span class="badge-admin">Solo ADMINISTRADOR</span>
+    <span id="sesion-admin" class="sesion">Sesión: verificando…</span>
+    <button id="btn-salir" class="ghost small" type="button">Cerrar sesión</button>
+</nav>
+
+<p class="aviso" style="max-width: 1400px; margin: 0 auto 14px; color: var(--soft); font-size: 12px;">
+    Consola de pruebas. Los usuarios normales no ven esta pantalla ni pueden configurar umbrales.
+</p>
+
+<main class="grid">
+    <section class="card">
+        <h2>Familia y LOPDP <span class="port">:8083</span></h2>
+        <p class="hint">Crea una familia, agrega miembros y controla su consentimiento de ubicación.</p>
+
+        <div class="row">
+            <button id="btn-ejemplo" class="primary">Crear familia de ejemplo</button>
+        </div>
+
+        <details open>
+            <summary>Crear familia manual</summary>
+            <form id="form-familia">
+                <label>Nombre de la familia
+                    <input id="familia-nombre" value="Familia Vinueza" required>
+                </label>
+                <label>Email del propietario
+                    <input id="familia-email" type="email" value="jose@sami.test" required>
+                </label>
+                <button class="primary" type="submit">Crear familia</button>
+            </form>
+        </details>
+
+        <div id="familia-card" class="result hidden"></div>
+
+        <details open>
+            <summary>Agregar miembro</summary>
+            <form id="form-miembro">
+                <label>Nombre
+                    <input id="miembro-nombre" value="Ana" required>
+                </label>
+                <label>Email
+                    <input id="miembro-email" type="email" value="ana@sami.test" required>
+                </label>
+                <label class="check">
+                    <input id="miembro-consent" type="checkbox" checked>
+                    Comparte ubicación (consentimiento LOPDP)
+                </label>
+                <button class="primary" type="submit">Agregar miembro</button>
+            </form>
+        </details>
+    </section>
+
+    <section class="card">
+        <h2>SOS anti-disparo <span class="port">:8083</span></h2>
+        <p class="hint">Paso 1: el SOS queda en <strong>PENDIENTE_CONFIRMACION</strong> y devuelve un token. Todavía no se notifica a nadie. Paso 2: al confirmar se notifica solo a los miembros con consentimiento. Este flujo es el botón de pánico familiar; no es la alerta sísmica automática.</p>
+
+        <form id="form-sos">
+            <label>Ciudadano que activa el SOS
+                <input id="sos-ciudadano" type="email" value="ana@sami.test" required>
+            </label>
+            <div class="two">
+                <label>Latitud
+                    <input id="sos-lat" type="number" step="any" value="-0.1807" required>
+                </label>
+                <label>Longitud
+                    <input id="sos-lon" type="number" step="any" value="-78.4678" required>
+                </label>
+            </div>
+            <label>Prioridad
+                <select id="sos-prioridad">
+                    <option value="alta">Alta</option>
+                    <option value="media" selected>Media</option>
+                    <option value="baja">Baja</option>
+                </select>
+            </label>
+            <button class="danger" type="submit">Activar SOS (paso 1)</button>
+        </form>
+
+        <div id="sos-card" class="result hidden"></div>
+
+        <div id="sos-confirmar" class="result hidden">
+            <label>Token de confirmación
+                <input id="sos-token" maxlength="6" placeholder="6 dígitos">
+            </label>
+            <button id="btn-confirmar" class="primary" type="button">Confirmar SOS (paso 2)</button>
+        </div>
+
+        <div id="sos-acciones" class="row"></div>
+
+        <h3>SOS activos <span id="activos-count" class="badge azul">0</span></h3>
+        <div id="sos-activos" class="list"></div>
+    </section>
+
+    <section class="card">
+        <h2>Alertas <span class="port">:8084</span></h2>
+        <p class="hint">Configura el umbral de magnitud y programa alertas asociadas a un sismo.</p>
+        <p class="hint aviso">Solo el ADMINISTRADOR configura estos umbrales. La programación manual es una demostración técnica: el flujo automático de sismos todavía no está conectado.</p>
+
+        <details open>
+            <summary>Configuración de umbral</summary>
+            <form id="form-config">
+                <div class="two">
+                    <label>Umbral de magnitud
+                        <input id="config-umbral" type="number" step="0.1" min="0" max="10" value="5.5" required>
+                    </label>
+                    <label>Región
+                        <input id="config-region" value="Costa" required>
+                    </label>
+                </div>
+                <label class="check">
+                    <input id="config-activo" type="checkbox" checked>
+                    Configuración activa
+                </label>
+                <button class="primary" type="submit">Crear configuración</button>
+            </form>
+        </details>
+
+        <h3>Configuraciones registradas</h3>
+        <div id="configs" class="list"></div>
+
+        <details open>
+            <summary>Programar alerta</summary>
+            <form id="form-alerta">
+                <label>Referencia del sismo
+                    <input id="alerta-referencia" value="sismo-demo-2026" required>
+                </label>
+                <div class="two">
+                    <label>Magnitud
+                        <input id="alerta-magnitud" type="number" step="0.1" min="0" max="10" value="6.4" required>
+                    </label>
+                    <label>Región
+                        <input id="alerta-region" value="Costa" required>
+                    </label>
+                </div>
+                <button class="primary" type="submit">Programar alerta</button>
+            </form>
+        </details>
+
+        <h3>Alertas registradas <span id="alertas-count" class="badge azul">0</span></h3>
+        <div id="alertas" class="list"></div>
+    </section>
+
+    <section class="card log-card">
+        <h2>Actividad de las APIs <button id="btn-limpiar-log" class="ghost small" type="button" style="margin-left:auto">Limpiar</button></h2>
+        <p class="hint">Cada llamada real a los microservicios queda registrada aquí con su código HTTP y su respuesta.</p>
+        <div id="log" class="log"></div>
+    </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script type="module">
+    import { URL_API_FAMILIA, URL_API_ALERTAS } from "./assets/js/config.js";
+    import { limpiarSesion, rolDelToken } from "./assets/js/session.js";
+    import { exigirAdmin, leerUsuario } from "./assets/js/guard.js";
+
+    (() => {
+        if (!exigirAdmin()) return;
+
+        document.body.style.visibility = "visible";
+        const usuario = leerUsuario();
+        if (usuario) {
+            const rol = rolDelToken(localStorage.getItem("sami_jwt")) || usuario.rol;
+            document.getElementById("sesion-admin").textContent =
+                "Sesión: " + usuario.nombre + " · " + rol;
+        }
+
+    const $ = (id) => document.getElementById(id);
+    const state = { familiaId: null, familia: null, sos: null };
+
+    function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        if (tag === "button") e.type = "button";
+        return e;
+    }
+
+    let toastTimer;
+    function toast(mensaje, error = false) {
+        const t = $("toast");
+        t.textContent = mensaje;
+        t.className = "toast visible" + (error ? " error" : "");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => { t.className = "toast"; }, 4200);
+    }
+
+    function logLlamada(metodo, ruta, status, datos, ms) {
+        const cont = $("log");
+        const entrada = el("div", "log-item " + (status >= 200 && status < 300 ? "ok" : "error"));
+        const cab = el("div", "log-head");
+        cab.append(el("span", "metodo", metodo), el("code", "", ruta), el("span", "status", String(status)), el("span", "ms", ms + " ms"));
+        const cuerpo = el("pre", "", datos === null ? "(sin cuerpo)" : JSON.stringify(datos, null, 2));
+        entrada.append(cab, cuerpo);
+        cont.prepend(entrada);
+        while (cont.children.length > 30) cont.lastChild.remove();
+    }
+
+    async function api(servicio, ruta, opciones = {}) {
+        const base = servicio === "familia" ? URL_API_FAMILIA : URL_API_ALERTAS;
+        const metodo = opciones.method || "GET";
+        const headers = { Accept: "application/json" };
+        const token = localStorage.getItem("sami_jwt");
+        if (token) {
+            headers.Authorization = "Bearer " + token;
+        }
+        let body;
+        if (opciones.body !== undefined) {
+            headers["Content-Type"] = "application/json";
+            body = JSON.stringify(opciones.body);
+        }
+        const inicio = performance.now();
+        const respuesta = await fetch(base + ruta, { method: metodo, headers, body });
+        const texto = await respuesta.text();
+        let datos = null;
+        if (texto) {
+            try { datos = JSON.parse(texto); } catch { datos = texto; }
+        }
+        logLlamada(metodo, ruta, respuesta.status, datos, Math.round(performance.now() - inicio));
+        if (respuesta.status === 401) {
+            limpiarSesion();
+            throw new Error("Sesión expirada o inválida");
+        }
+        if (respuesta.status === 403) {
+            toast("No tienes permisos de administrador.", true);
+            throw new Error("Sin permisos de administrador");
+        }
+        if (!respuesta.ok) {
+            const mensaje = datos && datos.message ? datos.message : "Error HTTP " + respuesta.status;
+            toast(mensaje, true);
+            throw new Error(mensaje);
+        }
+        return datos;
+    }
+
+    function claseBadge(estado) {
+        if (["ATENDIDO", "ENVIADA"].includes(estado)) return "verde";
+        if (["EN_PROCESO"].includes(estado)) return "azul";
+        if (["CANCELADO"].includes(estado)) return "gris";
+        if (["FALLIDA"].includes(estado)) return "rojo";
+        return "ambar";
+    }
+
+    function claseFrescura(frescura) {
+        if (frescura === "RECIENTE") return "verde";
+        if (frescura === "DEL_DIA") return "ambar";
+        return "gris";
+    }
+
+    async function comprobarServicios() {
+        const servicios = [
+            { clave: "familia", id: "status-familia", nombre: "Familia" },
+            { clave: "alertas", id: "status-alertas", nombre: "Alertas" }
+        ];
+        for (const s of servicios) {
+            const chip = $(s.id);
+            try {
+                const estado = await api(s.clave, "/api/estado");
+                chip.textContent = s.nombre + " :" + estado.puerto + " · " + estado.estado;
+                chip.className = "chip ok";
+            } catch {
+                chip.textContent = s.nombre + " · sin conexión";
+                chip.className = "chip error";
+            }
+        }
+    }
+
+    function renderFamilia() {
+        const cont = $("familia-card");
+        cont.innerHTML = "";
+        if (!state.familia) {
+            cont.classList.add("hidden");
+            return;
+        }
+        cont.classList.remove("hidden");
+        const f = state.familia;
+        const cab = el("div", "card-head");
+        cab.append(el("h3", "", f.nombre), el("span", "badge azul", f.totalMiembros + " miembro(s)"));
+        cont.append(cab);
+        cont.append(el("div", "hint", "Propietario: " + f.propietario));
+        cont.append(el("div", "coords", "ID " + f.id));
+
+        const lista = el("div", "members");
+        for (const m of f.miembros) {
+            const tarjeta = el("div", "member");
+            const fila = el("div", "member-top");
+            fila.append(el("strong", "", m.nombre), el("span", "badge " + claseFrescura(m.frescura), m.frescura + " · " + m.colorFrescura));
+            tarjeta.append(fila);
+            tarjeta.append(el("div", "hint", m.email));
+            tarjeta.append(el("span", "badge " + (m.consentimientoOtorgado ? "verde" : "gris"),
+                m.consentimientoOtorgado ? "Consentimiento otorgado" : "Sin consentimiento"));
+            if (m.latitud !== null && m.latitud !== undefined) {
+                tarjeta.append(el("div", "coords", "Ubicación: " + m.latitud + ", " + m.longitud));
+                tarjeta.append(el("div", "hint", "Actualizada: " + new Date(m.ultimaActualizacion).toLocaleString()));
+            }
+            const acciones = el("div", "row");
+            if (m.consentimientoOtorgado) {
+                const btnUbicacion = el("button", "small", "Compartir ubicación");
+                btnUbicacion.onclick = () => compartirUbicacion(m.id);
+                acciones.append(btnUbicacion);
+            }
+            const btnConsentimiento = el("button", "small ghost",
+                m.consentimientoOtorgado ? "Revocar consentimiento" : "Otorgar consentimiento");
+            btnConsentimiento.onclick = () => cambiarConsentimiento(m.id, !m.consentimientoOtorgado);
+            acciones.append(btnConsentimiento);
+            tarjeta.append(acciones);
+            lista.append(tarjeta);
+        }
+        cont.append(lista);
+    }
+
+    async function cargarFamilia() {
+        if (!state.familiaId) return;
+        state.familia = await api("familia", "/api/familias/" + state.familiaId);
+        renderFamilia();
+    }
+
+    async function compartirUbicacion(miembroId) {
+        await api("familia", "/api/familias/" + state.familiaId + "/miembros/" + miembroId + "/ubicacion",
+            { method: "PUT", body: { latitud: -0.1807, longitud: -78.4678 } });
+        await cargarFamilia();
+        toast("Ubicación actualizada: frescura RECIENTE (verde).");
+    }
+
+    async function cambiarConsentimiento(miembroId, otorgado) {
+        await api("familia", "/api/familias/" + state.familiaId + "/miembros/" + miembroId + "/consentimiento",
+            { method: "PATCH", body: { otorgado: otorgado } });
+        await cargarFamilia();
+        toast(otorgado ? "Consentimiento otorgado: vuelve a recibir alertas." : "Consentimiento revocado: queda excluido de las alertas.");
+    }
+
+    $("btn-ejemplo").onclick = async () => {
+        try {
+            const f = await api("familia", "/api/familias", {
+                method: "POST",
+                body: { nombre: "Familia Vinueza", propietario: "jose@sami.test" }
+            });
+            state.familiaId = f.id;
+            localStorage.setItem("samiFamiliaId", f.id);
+            const ana = await api("familia", "/api/familias/" + f.id + "/miembros", {
+                method: "POST",
+                body: { nombre: "Ana", email: "ana@sami.test", otorgado: true }
+            });
+            await api("familia", "/api/familias/" + f.id + "/miembros", {
+                method: "POST",
+                body: { nombre: "Luis", email: "luis@sami.test", otorgado: false }
+            });
+            await api("familia", "/api/familias/" + f.id + "/miembros/" + ana.id + "/ubicacion", {
+                method: "PUT",
+                body: { latitud: -0.1807, longitud: -78.4678 }
+            });
+            await cargarFamilia();
+            toast("Familia de ejemplo lista: Ana comparte ubicación y Luis no.");
+        } catch { /* el error ya se mostró */ }
+    };
+
+    $("form-familia").onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+            const f = await api("familia", "/api/familias", {
+                method: "POST",
+                body: { nombre: $("familia-nombre").value.trim(), propietario: $("familia-email").value.trim() }
+            });
+            state.familiaId = f.id;
+            localStorage.setItem("samiFamiliaId", f.id);
+            await cargarFamilia();
+            toast("Familia creada.");
+        } catch { /* el error ya se mostró */ }
+    };
+
+    $("form-miembro").onsubmit = async (ev) => {
+        ev.preventDefault();
+        if (!state.familiaId) {
+            toast("Primero crea una familia.", true);
+            return;
+        }
+        try {
+            await api("familia", "/api/familias/" + state.familiaId + "/miembros", {
+                method: "POST",
+                body: {
+                    nombre: $("miembro-nombre").value.trim(),
+                    email: $("miembro-email").value.trim(),
+                    otorgado: $("miembro-consent").checked
+                }
+            });
+            await cargarFamilia();
+            toast("Miembro agregado al círculo familiar.");
+        } catch { /* el error ya se mostró */ }
+    };
+
+    function renderSos() {
+        const cont = $("sos-card");
+        const panel = $("sos-confirmar");
+        const acciones = $("sos-acciones");
+        cont.innerHTML = "";
+        acciones.innerHTML = "";
+        if (!state.sos) {
+            cont.classList.add("hidden");
+            panel.classList.add("hidden");
+            return;
+        }
+        cont.classList.remove("hidden");
+        const s = state.sos;
+        const cab = el("div", "card-head");
+        cab.append(el("strong", "", "SOS " + s.id.slice(0, 8) + "…"), el("span", "badge " + claseBadge(s.estado), s.estado));
+        cont.append(cab);
+        cont.append(el("div", "hint", "Prioridad " + s.prioridad + " · " + s.ciudadano));
+        cont.append(el("div", "coords", "Ubicación " + s.latitud + ", " + s.longitud));
+        cont.append(el("div", "hint", "Activado: " + new Date(s.activadoEn).toLocaleString()));
+        if (s.rescatistaId) cont.append(el("div", "hint", "Rescatista: " + s.rescatistaId));
+
+        if (s.tokenConfirmacion) {
+            cont.append(el("div", "token", s.tokenConfirmacion));
+            cont.append(el("div", "hint", "Guarda este token: es el segundo factor anti-disparo."));
+        }
+
+        panel.classList.toggle("hidden", s.estado !== "PENDIENTE_CONFIRMACION");
+        if (s.estado === "PENDIENTE_CONFIRMACION" && s.tokenConfirmacion) {
+            $("sos-token").value = s.tokenConfirmacion;
+        }
+
+        if (s.estado === "PENDIENTE") {
+            const tomar = el("button", "primary", "Tomar SOS (rescatista-7)");
+            tomar.onclick = tomarSos;
+            acciones.append(tomar);
+        }
+        if (s.estado === "EN_PROCESO") {
+            const cerrar = el("button", "primary", "Cerrar atención");
+            cerrar.onclick = cerrarSos;
+            acciones.append(cerrar);
+        }
+        if (s.estado === "PENDIENTE_CONFIRMACION" || s.estado === "PENDIENTE") {
+            const cancelar = el("button", "ghost", "Cancelar SOS");
+            cancelar.onclick = cancelarSos;
+            acciones.append(cancelar);
+        }
+    }
+
+    $("form-sos").onsubmit = async (ev) => {
+        ev.preventDefault();
+        if (!state.familiaId) {
+            toast("Primero crea una familia.", true);
+            return;
+        }
+        try {
+            state.sos = await api("familia", "/api/sos", {
+                method: "POST",
+                body: {
+                    familiaId: state.familiaId,
+                    ciudadano: $("sos-ciudadano").value.trim(),
+                    latitud: Number($("sos-lat").value),
+                    longitud: Number($("sos-lon").value),
+                    prioridad: $("sos-prioridad").value
+                }
+            });
+            renderSos();
+            await cargarActivos();
+            toast("SOS en PENDIENTE_CONFIRMACION: todavía no se notificó a nadie.");
+        } catch { /* el error ya se mostró */ }
+    };
+
+    $("btn-confirmar").onclick = async () => {
+        if (!state.sos) return;
+        const token = $("sos-token").value.trim();
+        if (!token) {
+            toast("Escribe el token de confirmación.", true);
+            return;
+        }
+        try {
+            state.sos = await api("familia", "/api/sos/" + state.sos.id + "/confirmar",
+                { method: "POST", body: { tokenConfirmacion: token } });
+            renderSos();
+            await cargarActivos();
+            toast("SOS confirmado: se notificó solo a los contactos con consentimiento.");
+        } catch { /* el error ya se mostró */ }
+    };
+
+    async function tomarSos() {
+        state.sos = await api("familia", "/api/sos/" + state.sos.id + "/tomar",
+            { method: "PUT", body: { rescatistaId: "rescatista-7" } });
+        renderSos();
+        await cargarActivos();
+        toast("SOS tomado por rescatista-7: EN_PROCESO.");
+    }
+
+    async function cerrarSos() {
+        state.sos = await api("familia", "/api/sos/" + state.sos.id + "/cerrar", { method: "PUT" });
+        renderSos();
+        await cargarActivos();
+        toast("SOS cerrado: ATENDIDO.");
+    }
+
+    async function cancelarSos() {
+        state.sos = await api("familia", "/api/sos/" + state.sos.id + "/cancelar", { method: "PUT" });
+        renderSos();
+        await cargarActivos();
+        toast("SOS cancelado.");
+    }
+
+    async function cargarActivos() {
+        const activos = await api("familia", "/api/sos/activos");
+        const lista = Array.isArray(activos) ? activos : [];
+        $("activos-count").textContent = lista.length;
+        const cont = $("sos-activos");
+        cont.innerHTML = "";
+        if (lista.length === 0) {
+            cont.append(el("p", "hint", "No hay SOS activos."));
+            return;
+        }
+        for (const s of lista) {
+            const item = el("div", "item");
+            const cab = el("div", "card-head");
+            cab.append(el("strong", "", s.prioridad + " · " + s.ciudadano), el("span", "badge " + claseBadge(s.estado), s.estado));
+            item.append(cab);
+            item.append(el("div", "coords", s.latitud + ", " + s.longitud));
+            item.append(el("div", "hint", "ID " + s.id));
+            cont.append(item);
+        }
+    }
+
+    function renderConfigs(configs) {
+        const cont = $("configs");
+        cont.innerHTML = "";
+        if (!Array.isArray(configs) || configs.length === 0) {
+            cont.append(el("p", "hint", "Sin configuraciones registradas."));
+            return;
+        }
+        for (const c of configs) {
+            const item = el("div", "item");
+            const cab = el("div", "card-head");
+            cab.append(el("strong", "", "Umbral " + c.umbralMagnitud), el("span", "badge " + (c.activo ? "verde" : "gris"), c.activo ? "Activa" : "Inactiva"));
+            item.append(cab, el("div", "hint", "Región " + c.region), el("div", "coords", c.id));
+            cont.append(item);
+        }
+    }
+
+    function renderAlertas(alertas) {
+        const cont = $("alertas");
+        cont.innerHTML = "";
+        const lista = Array.isArray(alertas) ? alertas : [];
+        $("alertas-count").textContent = lista.length;
+        if (lista.length === 0) {
+            cont.append(el("p", "hint", "Sin alertas registradas."));
+            return;
+        }
+        for (const a of lista) {
+            const item = el("div", "item");
+            const cab = el("div", "card-head");
+            cab.append(el("strong", "", "Magnitud " + a.magnitud), el("span", "badge " + claseBadge(a.estado), a.estado));
+            item.append(cab);
+            item.append(el("div", "hint", a.sismoReferencia + " · " + a.region));
+            item.append(el("div", "hint", "Intentos: " + a.intentos + " · Programada: " + new Date(a.programadaEn).toLocaleString()));
+            if (a.estado !== "ENVIADA") {
+                const btn = el("button", "small primary", "Enviar alerta");
+                btn.onclick = () => enviarAlerta(a.id);
+                item.append(btn);
+            }
+            cont.append(item);
+        }
+    }
+
+    async function cargarAlertas() {
+        const [configs, alertas] = await Promise.all([
+            api("alertas", "/api/alertas/config"),
+            api("alertas", "/api/alertas")
+        ]);
+        renderConfigs(configs);
+        renderAlertas(alertas);
+    }
+
+    async function enviarAlerta(id) {
+        await api("alertas", "/api/alertas/" + id + "/enviar", { method: "PUT" });
+        await cargarAlertas();
+        toast("Alerta marcada como ENVIADA.");
+    }
+
+    $("form-config").onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+            await api("alertas", "/api/alertas/config", {
+                method: "POST",
+                body: {
+                    umbralMagnitud: Number($("config-umbral").value),
+                    region: $("config-region").value.trim(),
+                    activo: $("config-activo").checked
+                }
+            });
+            await cargarAlertas();
+            toast("Configuración de umbral creada.");
+        } catch { /* el error ya se mostró */ }
+    };
+
+    $("form-alerta").onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+            await api("alertas", "/api/alertas", {
+                method: "POST",
+                body: {
+                    sismoReferencia: $("alerta-referencia").value.trim(),
+                    magnitud: Number($("alerta-magnitud").value),
+                    region: $("alerta-region").value.trim()
+                }
+            });
+            await cargarAlertas();
+            toast("Alerta programada.");
+        } catch { /* el error ya se mostró */ }
+    };
+
+    $("btn-limpiar-log").onclick = () => { $("log").innerHTML = ""; };
+
+    async function intentarFamiliaGuardada() {
+        const id = localStorage.getItem("samiFamiliaId");
+        if (!id) return;
+        state.familiaId = id;
+        try {
+            await cargarFamilia();
+        } catch {
+            state.familiaId = null;
+            localStorage.removeItem("samiFamiliaId");
+        }
+    }
+
+    document.getElementById("btn-salir").addEventListener("click", () => limpiarSesion());
+
+    (async function iniciar() {
+        await comprobarServicios();
+        await Promise.all([
+            cargarAlertas(),
+            cargarActivos(),
+            intentarFamiliaGuardada()
+        ]);
+    })();
+    })();
+</script>
+</body>
+</html>

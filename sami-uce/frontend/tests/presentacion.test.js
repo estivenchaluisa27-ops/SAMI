@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { obtenerSismos } from "../assets/js/sismos-source.js";
+import { rolDelToken } from "../assets/js/session.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = archivo => readFileSync(join(raiz, archivo), "utf8");
@@ -56,4 +57,36 @@ test("RN-19: el mapa exige una sesión vigente antes de arrancar", () => {
 
     assert.match(main, /tokenVigente\(tokenSesion\)/);
     assert.match(main, /limpiarSesion\(\)/);
+});
+
+test("el panel administrativo solo se enlaza para ADMINISTRADOR", () => {
+    const mapa = leer("mapa-backend.html");
+    assert.match(mapa, /id="btn-admin"[^>]*href="admin\.html"/);
+    assert.match(mapa, /#btn-admin\.visible/);
+
+    const main = leer("assets/js/main.js");
+    assert.match(main, /rolSesion === "ADMINISTRADOR"/);
+    assert.match(main, /btn-admin/);
+
+    const admin = leer("admin.html");
+    assert.match(admin, /exigirAdmin/);
+    assert.match(admin, /Volver al mapa 3D/);
+    assert.match(admin, /href="mapa-backend\.html"/);
+    assert.match(admin, /URL_API_FAMILIA/);
+    assert.match(admin, /URL_API_ALERTAS/);
+});
+
+test("el guard del panel exige sesión vigente y rol ADMINISTRADOR", () => {
+    const guard = leer("assets/js/guard.js");
+    assert.match(guard, /tokenVigente/);
+    assert.match(guard, /rolDelToken\(token\) !== "ADMINISTRADOR"/);
+    assert.match(guard, /mapa-backend\.html/);
+});
+
+test("el rol del panel se lee del claim firmado del JWT", () => {
+    const payload = Buffer.from(
+        JSON.stringify({ rol: "ADMINISTRADOR", exp: 9999999999 })
+    ).toString("base64url");
+    assert.equal(rolDelToken("x." + payload + ".y"), "ADMINISTRADOR");
+    assert.equal(rolDelToken("no-es-jwt"), null);
 });
