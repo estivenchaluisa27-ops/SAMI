@@ -5,9 +5,10 @@ import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRAD
 import { obtenerSismos } from "./sismos-source.js";
 import { contarPorClase, etiquetaAmbito, guardarAmbito, leerAmbito } from "./ambito.js";
 import { iniciarOrion } from "./orion.js";
-import { MENSAJE_SESION_EXPIRADA, limpiarSesion, rolDelToken, tokenVigente } from "./session.js";
+import { iniciarNavbar } from "./navbar.js";
+import { MENSAJE_SESION_EXPIRADA, limpiarSesion, tokenVigente } from "./session.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
-import { mostrarError, ocultarDetalle as ocultarDetallePanel, ocultarPanelMovil, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarPanelFlotante, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
+import { mostrarError, ocultarDetalle as ocultarDetallePanel, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
 import { bucketAntiguedad } from "./semaphore.js";
 import { distanciaKm, estadoOnda, anillosGeoJSON, ondaRelevante } from "./waves.js";
 import { anillosAlcanceGeoJSON, radiosDeAlcance, mmiEnUsuario } from "./alcance.js";
@@ -22,32 +23,11 @@ const usuarioGuardado = localStorage.getItem("sami_usuario");
 if (!tokenSesion || !usuarioGuardado || !tokenVigente(tokenSesion)) {
     // Sin sesión o con el JWT vencido: limpiar y volver al login (RN-18)
     limpiarSesion(tokenSesion ? MENSAJE_SESION_EXPIRADA : undefined);
-} else {
-    // Sí inició sesión → mostrar saludo en el panel
-    try {
-        const u = JSON.parse(usuarioGuardado);
-        // El rol del JWT es el firmado; localStorage solo aporta el nombre.
-        const rolSesion = rolDelToken(tokenSesion) || u.rol;
-        document.getElementById("user-nombre").textContent = u.nombre;
-        document.getElementById("user-rol").textContent = rolSesion;
-        document.getElementById("user-info").style.display = "block";
-
-        // El panel administrativo solo se enlaza para el rol ADMINISTRADOR.
-        if (rolSesion === "ADMINISTRADOR") {
-            const btnAdmin = document.getElementById("btn-admin");
-            if (btnAdmin) btnAdmin.classList.add("visible");
-        }
-    } catch (e) {
-        console.warn("Error al leer datos de sesión:", e);
-        limpiarSesion();
-    }
 }
 
-function cerrarSesionMapa() {
-    limpiarSesion();
-}
-
-document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSesionMapa);
+// Sesión, enlace administrativo (solo ADMINISTRADOR), cierre de sesión y
+// hoja "Más" viven en la barra inferior compartida.
+iniciarNavbar({ pagina: "mapa" });
 
 // =====================================================
 // M4: ONDAS, UBICACIÓN DEL USUARIO Y MODO DEMO
@@ -308,7 +288,6 @@ try {
             eventoSeleccionado = null;
             ocultarDetallePanel();
         },
-        ocultarPanelMovil,
         // (M4) El clic manual del mapa fijó la ubicación: sincronizar estado
         ubicacionFijada(lngLat) {
             ubicacion = { lng: lngLat.lng, lat: lngLat.lat, fuente: "manual" };
@@ -338,7 +317,6 @@ try {
         uiMapa.setUsuario(guardada);
         actualizarAlcance();
     }
-    configurarPanelFlotante();
     configurarControlesUbicacion({
         onUsarMiUbicacion: iniciarUbicacion,
         onFijarClic: ui.activarModoFijarClic,

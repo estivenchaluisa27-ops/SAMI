@@ -168,7 +168,7 @@ const ESTILO = {
     ]
 };
 
-// hooks: { motorListo(), cargarSismos(), mostrarDetalle(seleccionado), ocultarDetalle(), ocultarPanelMovil(),
+// hooks: { motorListo(), cargarSismos(), mostrarDetalle(seleccionado), ocultarDetalle(),
 //          ubicacionFijada(lngLat), ondaActualizada() }
 export function iniciar(contenedorId, hooks) {
     const zoomGlobal = esMovil() ? 1.1 : 1.4;
@@ -273,14 +273,15 @@ export function iniciar(contenedorId, hooks) {
         if (src) src.setData(fc);
     }
 
-    const panel = document.getElementById("panel");
     const hoja = document.getElementById("detalle");
+    const barraInferior = document.querySelector(".barra-inferior");
 
     function margenesMapa() {
         if (!esMovil()) return { top: 0, bottom: 0, left: 0, right: 0 };
+        const altoBarra = barraInferior ? barraInferior.offsetHeight : 56;
         return {
-            top: panel.offsetHeight + 16,
-            bottom: hoja.classList.contains("visible") ? hoja.offsetHeight + 16 : 0,
+            top: 76,
+            bottom: (hoja && hoja.classList.contains("visible") ? hoja.offsetHeight + 16 : 0) + altoBarra + 16,
             left: 0,
             right: 0
         };
@@ -353,7 +354,6 @@ export function iniciar(contenedorId, hooks) {
             seleccionar(masCercano(fs, e.point));
         } else {
             if (seleccionado) cerrarTarjeta();
-            if (esMovil()) hooks.ocultarPanelMovil();
         }
     }
 

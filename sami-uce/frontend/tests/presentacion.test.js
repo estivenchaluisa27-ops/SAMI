@@ -56,17 +56,23 @@ test("RN-19: el mapa exige una sesión vigente antes de arrancar", () => {
     const main = leer("assets/js/main.js");
 
     assert.match(main, /tokenVigente\(tokenSesion\)/);
-    assert.match(main, /limpiarSesion\(\)/);
+    assert.match(main, /limpiarSesion\(/);
 });
 
 test("el panel administrativo solo se enlaza para ADMINISTRADOR", () => {
     const mapa = leer("mapa-backend.html");
     assert.match(mapa, /id="btn-admin"[^>]*href="admin\.html"/);
-    assert.match(mapa, /#btn-admin\.visible/);
+
+    const navbarCss = leer("assets/css/navbar.css");
+    assert.match(navbarCss, /#btn-admin\.visible/);
+
+    const navbar = leer("assets/js/navbar.js");
+    assert.match(navbar, /rol === "ADMINISTRADOR"/);
+    assert.match(navbar, /puedeVerAdmin/);
+    assert.match(navbar, /btn-admin/);
 
     const main = leer("assets/js/main.js");
-    assert.match(main, /rolSesion === "ADMINISTRADOR"/);
-    assert.match(main, /btn-admin/);
+    assert.match(main, /iniciarNavbar\(\{ pagina: "mapa" \}\)/);
 
     const admin = leer("admin.html");
     assert.match(admin, /exigirAdmin/);

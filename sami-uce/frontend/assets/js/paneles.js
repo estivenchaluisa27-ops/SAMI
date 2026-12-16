@@ -1,9 +1,7 @@
 // =====================================================
-// PANELES: toast, errores, tarjeta de detalle y botón flotante
+// PANELES: toast, errores, tarjeta de detalle y controles
 // =====================================================
 import { riesgoReplicas } from "./semaphore.js";
-
-const esMovil = () => window.matchMedia("(max-width: 700px), (max-height: 520px)").matches;
 
 export function mostrarError(msg) {
     const el = document.getElementById("error-js");
@@ -37,31 +35,8 @@ export function formatoHora(tiempoMs) {
 }
 
 // =====================================================
-// PANEL COLAPSABLE (botón flotante abajo-derecha)
+// TARJETA DE DETALLE DEL SISMO SELECCIONADO
 // =====================================================
-function panelExpandido() {
-    return document.getElementById("esquina").classList.contains("expandido");
-}
-
-export function expandirPanel(expandido) {
-    document.getElementById("esquina").classList.toggle("expandido", expandido);
-    document.getElementById("btn-flotante").setAttribute("aria-expanded", String(expandido));
-}
-
-// mapa.js lo invoca al abrir la tarjeta en móvil: colapsa el panel
-export function ocultarPanelMovil() {
-    if (!esMovil()) return;
-    expandirPanel(false);
-}
-
-export function configurarPanelFlotante() {
-    // En móvil el panel arranca colapsado (solo botón flotante)
-    if (esMovil()) expandirPanel(false);
-    document.getElementById("btn-flotante").addEventListener("click", () => {
-        expandirPanel(!panelExpandido());
-    });
-}
-
 // Rellena la tarjeta #detalle y la muestra (parte DOM de "seleccionar").
 // extra (M5): textos ya formateados por main.js + ETA inicial de la onda S.
 export function mostrarDetalle(s, extra = {}) {

@@ -27,12 +27,12 @@
             font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
         }
 
-        body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+        body { padding-bottom: calc(var(--barra-elevacion) + 24px); }
 
         header.app {
             position: sticky;
             top: 0;
-            z-index: 5;
+            z-index: var(--z-controles);
             padding: calc(14px + env(safe-area-inset-top)) 16px 12px;
             background: linear-gradient(180deg, #050a14 70%, rgba(5, 10, 20, 0));
             border-bottom: 1px solid var(--borde);
@@ -181,40 +181,10 @@
 
         #fin { display: none; text-align: center; color: var(--texto-suave); font-size: 0.78rem; padding: 18px 0; }
         #sentinela { height: 1px; }
-
-        nav.inferior {
-            position: fixed;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            z-index: 10;
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
-            background: var(--panel);
-            backdrop-filter: blur(10px);
-            border-top: 1px solid var(--borde);
-        }
-
-        nav.inferior a, nav.inferior button {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 3px;
-            padding: 6px 2px;
-            color: var(--texto-suave);
-            text-decoration: none;
-            font: inherit;
-            font-size: 0.68rem;
-            background: none;
-            border: 0;
-            cursor: pointer;
-        }
-
-        nav.inferior .icono { font-size: 1.05rem; line-height: 1; }
-        nav.inferior [aria-current="page"] { color: var(--azul); font-weight: 700; }
-        nav.inferior button:disabled { opacity: 0.4; cursor: not-allowed; }
+        #vacio:not([hidden]) { display: block; }
+        body > main > #vacio { margin-bottom: 8px; }
     </style>
+    <link rel="stylesheet" href="assets/css/navbar.css">
 </head>
 
 <body>
@@ -240,11 +210,49 @@
         <p id="fin">Fin del feed · datos de USGS, referencia oficial IGEPN</p>
     </main>
 
-    <nav class="inferior" aria-label="Secciones de SAMI">
-        <a href="mapa-backend.html"><span class="icono" aria-hidden="true">◎</span>Mapa</a>
-        <a href="mapa-backend.html#orion"><span class="icono" aria-hidden="true">✦</span>Orión</a>
-        <button type="button" disabled aria-disabled="true" title="Sección pendiente en este prototipo"><span class="icono" aria-hidden="true">✚</span>Emergencias</button>
-        <a href="noticias.html" aria-current="page"><span class="icono" aria-hidden="true">▤</span>Noticias</a>
+    <aside id="hoja-mas-fondo" class="hoja-mas-fondo" hidden></aside>
+
+    <aside id="hoja-mas" class="hoja-mas" hidden aria-label="Más opciones de SAMI">
+        <header class="hoja-mas__cabecera">
+            <h2>Más</h2>
+            <button type="button" id="btn-cerrar-mas" class="hoja-mas__cerrar" aria-label="Cerrar Más">&times;</button>
+        </header>
+        <div class="hoja-mas__contenido">
+            <section id="user-info" class="hoja-mas__seccion" hidden>
+                <p class="hoja-mas__saludo">Hola, <span id="user-nombre">-</span> · <span id="user-rol">-</span></p>
+                <a id="btn-admin" href="admin.html">Panel administrativo</a>
+                <button id="btn-cerrar-sesion" type="button">Cerrar sesión</button>
+            </section>
+            <section class="hoja-mas__seccion">
+                <h3>Mapa</h3>
+                <p class="hoja-mas__nota">La ubicación, el simulador y las herramientas demo están en el mapa.</p>
+                <a class="hoja-mas__boton" href="mapa-backend.html">Abrir mapa</a>
+            </section>
+        </div>
+    </aside>
+
+    <nav id="barra-inferior" class="barra-inferior" aria-label="Navegación principal de SAMI">
+        <a class="barra-inferior__item" data-pestana="mapa" href="mapa-backend.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg>
+            Mapa
+        </a>
+        <a class="barra-inferior__item" data-pestana="orion" href="mapa-backend.html#orion">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8L12 3z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>
+            Orión
+        </a>
+        <button class="barra-inferior__item" data-pestana="emergencias" type="button" disabled aria-disabled="true" title="Próximamente">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/></svg>
+            Emergencias
+            <span class="barra-inferior__pronto">Próximamente</span>
+        </button>
+        <a class="barra-inferior__item" data-pestana="noticias" href="noticias.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+            Noticias
+        </a>
+        <button class="barra-inferior__item" data-pestana="mas" id="btn-mas" type="button" aria-expanded="false" aria-controls="hoja-mas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+            Más
+        </button>
     </nav>
 
     <script type="module">
@@ -253,6 +261,9 @@
         import { clasePorMagnitud } from "./assets/js/semaphore.js";
         import { TEXTO_SIN_SISMOS_ECUADOR, TEXTO_SIN_SISMOS_MUNDO } from "./assets/js/config.js";
         import { guardarAmbito, leerAmbito } from "./assets/js/ambito.js";
+        import { iniciarNavbar } from "./assets/js/navbar.js";
+
+        iniciarNavbar({ pagina: "noticias" });
 
         let ambitoActual = leerAmbito();
 
