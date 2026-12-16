@@ -1,6 +1,7 @@
 package com.sami.sismos.infrastructure.inbound.rest;
 
 import com.sami.sismos.application.service.SismoService;
+import com.sami.sismos.domain.model.AmbitoGeografico;
 import com.sami.sismos.domain.model.ClaseSismo;
 import com.sami.sismos.infrastructure.inbound.rest.dto.RespuestaSismos;
 import com.sami.sismos.infrastructure.inbound.rest.dto.SismoVista;
@@ -31,27 +32,53 @@ public class SismoController {
         this.servicio = servicio;
     }
 
-    /** GET /api/sismos             todos los de la ultima semana
-     *  GET /api/sismos?clase=rojo  solo magnitud >= 6.0 (naranja 4.0-5.9, verde < 4.0)
-     *  GET /api/sismos?magMin=5    solo magnitud 5 o mayor */
+    /**
+     * GET /api/sismos                        todos los de la ultima semana (mundo)
+     * GET /api/sismos?clase=rojo             solo magnitud >= 6.0 (naranja 4.0-5.9, verde < 4.0)
+     * GET /api/sismos?magMin=5               solo magnitud 5 o mayor
+     * GET /api/sismos?ambito=ecuador         solo eventos de Ecuador
+     * GET /api/sismos?ambito=mundo&limite=10 como maximo 10 eventos
+     *
+     * <p>Sin parametro {@code ambito} se conserva el comportamiento historico
+     * (mundo). Los conteos se calculan sobre todo el ambito filtrado, antes de
+     * aplicar {@code limite}, para que los contadores no cambien por paginar.</p>
+     */
     @GetMapping("/sismos")
     public RespuestaSismos listar(@RequestParam(name = "clase", required = false) String clase,
-                                  @RequestParam(name = "magMin", required = false) Double magMin) {
+                                  @RequestParam(name = "magMin", required = false) Double magMin,
+                                  @RequestParam(name = "ambito", required = false) String ambito,
+                                  @RequestParam(name = "limite", required = false) Integer limite) {
         if (clase != null && !CLASES.contains(clase)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "El parametro clase debe ser rojo, naranja o verde");
         }
+        if (limite != null && limite < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El parametro limite debe ser mayor o igual a 1");
+        }
+
+        AmbitoGeografico ambitoFiltro;
+        try {
+            ambitoFiltro = AmbitoGeografico.desde(ambito);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
 
         Instant ahora = Instant.now();
-        List<SismoVista> sismos = servicio.listar(clase, magMin).stream()
+        List<SismoVista> enAmbito = servicio.listar(clase, magMin, ambitoFiltro, null).stream()
                 .map(s -> SismoVista.de(s, ahora))
                 .toList();
 
+        // Conteos sobre el ambito completo (RN-08): el limite solo recorta la lista.
         Map<String, Long> conteo = new LinkedHashMap<>();
         for (ClaseSismo claseSismo : ClaseSismo.values()) {
             String etiqueta = claseSismo.etiqueta();
-            conteo.put(etiqueta, sismos.stream().filter(s -> s.clase().equals(etiqueta)).count());
+            conteo.put(etiqueta, enAmbito.stream().filter(s -> s.clase().equals(etiqueta)).count());
         }
+
+        List<SismoVista> sismos = limite == null
+                ? enAmbito
+                : enAmbito.stream().limit(limite).toList();
 
         Instant ultima = servicio.ultimaActualizacion();
         return new RespuestaSismos(
