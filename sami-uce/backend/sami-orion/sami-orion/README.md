@@ -103,7 +103,7 @@ usuarios, familia, alertas y el frontend).
 .\mvnw.cmd test
 ```
 
-**56 pruebas**, sin red real: dominio, router determinista, contexto, servicio,
+**57 pruebas**, sin red real: dominio, router determinista, contexto, servicio,
 adaptadores HTTP con `MockRestServiceServer`, rate limit y contrato REST con
 puertos simulados.
 

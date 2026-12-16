@@ -38,8 +38,8 @@ public class ApplicationConfig {
     }
 
     @Bean
-    public SismosPort sismosPort(RestClient.Builder builder, OrionProperties propiedades) {
-        RestClient rest = builder.clone()
+    public SismosPort sismosPort(OrionProperties propiedades) {
+        RestClient rest = RestClient.builder()
                 .baseUrl(propiedades.getSismosUrl())
                 .requestFactory(factory(propiedades))
                 .build();
@@ -47,16 +47,16 @@ public class ApplicationConfig {
     }
 
     @Bean
-    public ChatProviderPort chatProvider(RestClient.Builder builder,
-                                         OrionProperties propiedades,
+    public ChatProviderPort chatProvider(OrionProperties propiedades,
                                          @Value("classpath:orion-system-prompt.txt") Resource prompt)
             throws IOException {
         String promptSistema = prompt.getContentAsString(StandardCharsets.UTF_8);
-        RestClient.Builder cliente = builder.clone()
+        RestClient cliente = RestClient.builder()
                 .baseUrl(baseConBarra(propiedades.getBaseUrl()))
-                .requestFactory(factory(propiedades));
+                .requestFactory(factory(propiedades))
+                .build();
         return new OpenAiCompatibleChatProvider(
-                cliente.build(),
+                cliente,
                 propiedades.getApiKey(),
                 propiedades.getModelo(),
                 promptSistema);
