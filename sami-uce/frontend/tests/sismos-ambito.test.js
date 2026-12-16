@@ -122,7 +122,7 @@ test("si el backend falla en Mundo, el respaldo USGS devuelve todos los eventos"
     assert.match(llamadas[1], /earthquake\.usgs\.gov/);
 });
 
-test("sin ámbito explícito se usa el persistido (Ecuador por defecto)", async () => {
+test("sin ámbito explícito se usa el persistido (Mundo por defecto)", async () => {
     let urlLlamada = null;
 
     await conFetch(async url => {
@@ -132,7 +132,7 @@ test("sin ámbito explícito se usa el persistido (Ecuador por defecto)", async 
         await obtenerSismos();
     });
 
-    assert.match(urlLlamada, /ambito=ecuador/);
+    assert.match(urlLlamada, /ambito=mundo/);
     assert.doesNotMatch(urlLlamada, /limite=/);
 });
 

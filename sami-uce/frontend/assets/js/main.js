@@ -53,7 +53,7 @@ document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSes
 // M4: ONDAS, UBICACIÓN DEL USUARIO Y MODO DEMO
 // =====================================================
 let sismosActuales = [];      // últimos sismos cargados (fuente real)
-let ambitoActual = leerAmbito(); // "ecuador" (por defecto) | "mundo"
+let ambitoActual = leerAmbito(); // "mundo" (por defecto) | "ecuador"
 let ubicacion = null;         // {lng, lat, fuente} o null
 let eventoDemo = null;        // evento sintético {id:'demo', ...} o null
 let eventoSeleccionado = null; // sismo abierto en la tarjeta de detalle (M5: ETA por tick)
@@ -255,7 +255,12 @@ function pintarSelectorAmbito() {
 
 function cambiarAmbito(nuevo) {
     if (nuevo !== "ecuador" && nuevo !== "mundo") return;
-    if (nuevo === ambitoActual) return;
+    if (nuevo === ambitoActual) {
+        // Volver a pulsar el ámbito activo también reencuadra: Ecuador sin
+        // rotar o Mundo en la vista global reanudando el giro.
+        if (uiMapa) uiMapa.encuadrarAmbito(ambitoActual);
+        return;
+    }
     ambitoActual = guardarAmbito(nuevo);
     pintarSelectorAmbito();
     if (uiMapa) uiMapa.encuadrarAmbito(ambitoActual);
@@ -283,8 +288,9 @@ try {
 try {
     const ui = iniciarMapa("globo", {
         motorListo() {
+            // No se mueve la cámara al cargar: el globo aparece completo y
+            // girando; solo elegir Ecuador mueve la cámara al país.
             document.getElementById("estado").textContent = "Motor listo. Cargando sismos...";
-            if (uiMapa) uiMapa.encuadrarAmbito(ambitoActual);
         },
         cargarSismos: arrancarCarga,
         mostrarDetalle(sel) {

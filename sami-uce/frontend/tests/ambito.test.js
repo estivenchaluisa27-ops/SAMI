@@ -37,15 +37,17 @@ function conAlmacenamiento(almacen, fn) {
     }
 }
 
-test("el ámbito por defecto es Ecuador y se persiste en sami.ambito", () => {
-    assert.equal(AMBITO_POR_DEFECTO, "ecuador");
+test("el ámbito por defecto es Mundo y se persiste en sami.ambito", () => {
+    assert.equal(AMBITO_POR_DEFECTO, "mundo");
     assert.equal(CLAVE_AMBITO, "sami.ambito");
 
     const almacen = memoriaLocal();
     conAlmacenamiento(almacen, () => {
+        assert.equal(leerAmbito(), "mundo");
+        assert.equal(guardarAmbito("ecuador"), "ecuador");
+        assert.equal(almacen.datos.get("sami.ambito"), "ecuador");
         assert.equal(leerAmbito(), "ecuador");
         assert.equal(guardarAmbito("mundo"), "mundo");
-        assert.equal(almacen.datos.get("sami.ambito"), "mundo");
         assert.equal(leerAmbito(), "mundo");
     });
 });
@@ -55,16 +57,16 @@ test("un valor inválido o un almacenamiento roto no rompen la lectura", () => {
     almacen.setItem(CLAVE_AMBITO, "galapagos");
 
     conAlmacenamiento(almacen, () => {
-        assert.equal(leerAmbito(), "ecuador");
-        assert.equal(guardarAmbito("cualquiera"), "ecuador");
+        assert.equal(leerAmbito(), "mundo");
+        assert.equal(guardarAmbito("cualquiera"), "mundo");
     });
 
     conAlmacenamiento({
         getItem() { throw new Error("modo privado"); },
         setItem() { throw new Error("modo privado"); }
     }, () => {
-        assert.equal(leerAmbito(), "ecuador");
-        assert.equal(guardarAmbito("mundo"), "mundo");
+        assert.equal(leerAmbito(), "mundo");
+        assert.equal(guardarAmbito("ecuador"), "ecuador");
     });
 });
 
@@ -101,12 +103,12 @@ test("el frontend no decide Ecuador: no hay filtro geográfico ni cajas locales"
     }
 });
 
-test("mapa y noticias ofrecen selector Ecuador/Mundo y comparten sismos-source", () => {
+test("mapa y noticias ofrecen selector Ecuador/Mundo con Mundo inicial", () => {
     for (const archivo of ["mapa-backend.html", "noticias.html"]) {
         const html = leer(archivo);
         assert.match(html, /id="selector-ambito"/, archivo + " debe tener selector de ámbito");
-        assert.match(html, /data-ambito="ecuador"[^>]*aria-pressed="true"/, archivo);
-        assert.match(html, /data-ambito="mundo"[^>]*aria-pressed="false"/, archivo);
+        assert.match(html, /data-ambito="ecuador"[^>]*aria-pressed="false"/, archivo);
+        assert.match(html, /data-ambito="mundo"[^>]*aria-pressed="true"/, archivo);
     }
 
     const main = leer("assets/js/main.js");

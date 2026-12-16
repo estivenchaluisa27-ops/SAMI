@@ -248,7 +248,7 @@ test("enviar pinta burbujas, fuentes y aviso, y conserva el historial", async ()
 
     const cuerpo = JSON.parse(llamadas[0].opciones.body);
     assert.equal(cuerpo.mensaje, "Último sismo en Ecuador");
-    assert.equal(cuerpo.ambito, "ecuador");
+    assert.equal(cuerpo.ambito, "mundo");
     assert.deepEqual(cuerpo.historial, []);
 
     const segundo = JSON.parse(llamadas[1].opciones.body);

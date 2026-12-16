@@ -20,9 +20,9 @@ export const COLOR = { rojo: "#ff4136", naranja: "#ff9f1c", verde: "#2ecc71" };
 // ============================================================
 // ÁMBITO GEOGRÁFICO (Ecuador / Mundo)
 // ============================================================
-// Ecuador es el ámbito por defecto del producto; el backend conserva
-// "mundo" como valor por defecto para no romper integraciones antiguas.
-export const AMBITO_POR_DEFECTO = "ecuador";
+// Mundo es el ámbito por defecto del producto; el backend conserva "mundo"
+// como valor por defecto para no romper integraciones antiguas.
+export const AMBITO_POR_DEFECTO = "mundo";
 export const CLAVE_AMBITO = "sami.ambito";
 
 // Límites solo para encuadrar la cámara del mapa; el filtro territorial

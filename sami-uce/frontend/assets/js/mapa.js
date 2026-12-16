@@ -2,13 +2,19 @@
 // MAPA: estilo, capas, interacción y giro automático
 // =====================================================
 import {
-    COLOR, ZOOM_MAXIMO, ZOOM_MAX_NOMBRES, VELOCIDAD_GIRO, ZOOM_PARAR_GIRO,
+    COLOR, ZOOM_MAXIMO, ZOOM_MAX_NOMBRES, VELOCIDAD_GIRO,
     OPACIDAD_RECIENTE, OPACIDAD_DIA, OPACIDAD_PASADO,
     OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
     OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO,
     COLOR_MMI, ENCUADRE_ECUADOR
 } from "./config.js";
 import { fijarManual } from "./usuario.js";
+import {
+    EVENTO_ROTACION,
+    decidirRotacion,
+    debeRotar,
+    siguienteLongitud
+} from "./rotacion.js";
 
 const vacioFC = () => ({ type: "FeatureCollection", features: [] });
 
@@ -165,11 +171,12 @@ const ESTILO = {
 // hooks: { motorListo(), cargarSismos(), mostrarDetalle(seleccionado), ocultarDetalle(), ocultarPanelMovil(),
 //          ubicacionFijada(lngLat), ondaActualizada() }
 export function iniciar(contenedorId, hooks) {
+    const zoomGlobal = esMovil() ? 1.1 : 1.4;
     const mapa = new maplibregl.Map({
         container: contenedorId,
         style: ESTILO,
         center: [-78.5, -1.5],
-        zoom: window.matchMedia("(max-width: 700px)").matches ? 1.1 : 1.4,
+        zoom: zoomGlobal,
         minZoom: 0.8,
         maxZoom: ZOOM_MAXIMO,
         attributionControl: false
@@ -181,7 +188,17 @@ export function iniciar(contenedorId, hooks) {
     mapa.on("error", ev => console.warn("Aviso del mapa:", ev && ev.error ? ev.error.message : ev));
 
     let seleccionado = null;
-    let girando = true;
+    let rotacionActiva = decidirRotacion(true, EVENTO_ROTACION.RECARGAR);
+    const consultaMovimiento = typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    let movimientoReducido = !!(consultaMovimiento && consultaMovimiento.matches);
+    if (consultaMovimiento && typeof consultaMovimiento.addEventListener === "function") {
+        consultaMovimiento.addEventListener("change", ev => {
+            movimientoReducido = !!ev.matches;
+        });
+    }
+    const duracion = ms => (movimientoReducido ? 0 : ms);
 
     // (M4) Marcador del usuario (capa visual viva en mapa.js; usuario.js
     // solo persiste los datos). Elemento propio para poder animarlo.
@@ -215,7 +232,7 @@ export function iniciar(contenedorId, hooks) {
             mapa.easeTo({
                 center: [coords.lng, coords.lat],
                 zoom: Math.max(mapa.getZoom(), 3.5),
-                duration: 1200
+                duration: duracion(1200)
             });
         }
     }
@@ -269,25 +286,32 @@ export function iniciar(contenedorId, hooks) {
         };
     }
 
-    function detenerGiro() { girando = false; }
+    function detenerGiro(evento = EVENTO_ROTACION.MOVER_CAMARA) {
+        rotacionActiva = decidirRotacion(rotacionActiva, evento);
+    }
+    function reanudarGiro() {
+        rotacionActiva = decidirRotacion(rotacionActiva, EVENTO_ROTACION.ELEGIR_MUNDO);
+    }
     function fuenteLista(id) { return mapa.getSource ? mapa.getSource(id) : null; }
 
-    // (Ámbito) Lleva la cámara a Ecuador o a la vista global. Los límites son
-    // solo de encuadre: la pertenencia al Ecuador la decide el backend.
+    // (Ámbito) Solo al elegir un ámbito se mueve la cámara: Ecuador encuadra
+    // el país y detiene el giro; Mundo vuelve a la vista global y lo reanuda.
+    // Al cargar no se llama aquí: el globo aparece completo y girando.
     function encuadrarAmbito(ambito) {
-        detenerGiro();
         if (ambito === "ecuador") {
+            detenerGiro(EVENTO_ROTACION.ELEGIR_ECUADOR);
             mapa.fitBounds(
                 [[ENCUADRE_ECUADOR.oeste, ENCUADRE_ECUADOR.sur],
                  [ENCUADRE_ECUADOR.este, ENCUADRE_ECUADOR.norte]],
-                { padding: 40, maxZoom: 7, duration: 1200 }
+                { padding: 40, maxZoom: 7, duration: duracion(1200) }
             );
         } else {
             mapa.easeTo({
                 center: [-78.5, -1.5],
                 zoom: esMovil() ? 1.1 : 1.4,
-                duration: 1200
+                duration: duracion(1200)
             });
+            reanudarGiro();
         }
     }
 
@@ -342,6 +366,7 @@ export function iniciar(contenedorId, hooks) {
     }
 
     function seleccionar(f) {
+        detenerGiro();
         const p = f.properties;
         seleccionado = {
             id: p.id, mag: p.mag, lugar: p.lugar,
@@ -358,13 +383,13 @@ export function iniciar(contenedorId, hooks) {
             center: [seleccionado.lng, seleccionado.lat],
             zoom: Math.max(mapa.getZoom(), 4.5),
             padding: margenesMapa(),
-            duration: 800
+            duration: duracion(800)
         });
     }
 
     function cerrarTarjeta() {
         hooks.ocultarDetalle();
-        if (esMovil()) mapa.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400 });
+        if (esMovil()) mapa.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: duracion(400) });
         seleccionado = null;
         const sel = fuenteLista("sel");
         if (sel) sel.setData(vacioFC());
@@ -376,19 +401,30 @@ export function iniciar(contenedorId, hooks) {
         let ultimo = performance.now();
         (function bucle(ahora) {
             requestAnimationFrame(bucle);
-            const dt = Math.min(0.1, (ahora - ultimo) / 1000);
+            const dt = Math.max(0, (ahora - ultimo) / 1000);
             ultimo = ahora;
-            if (girando && mapa.getZoom() < ZOOM_PARAR_GIRO) {
+            if (debeRotar({ activa: rotacionActiva, zoom: mapa.getZoom(), reducido: movimientoReducido })) {
                 const c = mapa.getCenter();
-                let lng = c.lng - VELOCIDAD_GIRO * dt;
-                if (lng < -180) lng += 360;
+                const lng = siguienteLongitud(c.lng, dt, VELOCIDAD_GIRO);
                 mapa.setCenter([lng, c.lat]);
             }
         })(performance.now());
 
-        mapa.on("mousedown", detenerGiro);
-        mapa.on("touchstart", detenerGiro);
-        mapa.on("wheel", detenerGiro);
+        // Cualquier interacción del usuario o movimiento de cámara detiene el
+        // giro de forma permanente; solo elegir Mundo lo reanuda.
+        const detenerPorInteraccion = () => detenerGiro(EVENTO_ROTACION.INTERACCION);
+        mapa.on("mousedown", detenerPorInteraccion);
+        mapa.on("touchstart", detenerPorInteraccion);
+        mapa.on("touchmove", detenerPorInteraccion);
+        mapa.on("wheel", detenerPorInteraccion);
+        mapa.on("dragstart", detenerPorInteraccion);
+        mapa.on("click", detenerPorInteraccion);
+        mapa.on("movestart", ev => {
+            if (ev && ev.originalEvent) detenerPorInteraccion();
+        });
+        mapa.on("zoomstart", ev => {
+            if (ev && ev.originalEvent) detenerPorInteraccion();
+        });
 
         mapa.on("click", alClic);
         mapa.on("mousemove", alMover);
