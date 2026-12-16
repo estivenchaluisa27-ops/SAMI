@@ -522,7 +522,7 @@
 
 <script type="module">
     import { URL_API_FAMILIA, URL_API_ALERTAS } from "./assets/js/config.js";
-    import { limpiarSesion, rolDelToken } from "./assets/js/session.js";
+    import { MENSAJE_SESION_EXPIRADA, limpiarSesion, rolDelToken } from "./assets/js/session.js";
     import { exigirAdmin, leerUsuario } from "./assets/js/guard.js";
 
     (() => {
@@ -589,7 +589,7 @@
         }
         logLlamada(metodo, ruta, respuesta.status, datos, Math.round(performance.now() - inicio));
         if (respuesta.status === 401) {
-            limpiarSesion();
+            limpiarSesion(MENSAJE_SESION_EXPIRADA);
             throw new Error("Sesión expirada o inválida");
         }
         if (respuesta.status === 403) {

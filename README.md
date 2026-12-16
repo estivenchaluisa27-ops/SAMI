@@ -63,7 +63,7 @@ Ver issues fundacionales: #1 roles, #2 flujo ramas, #3 backlog Sprint 1, #4 cere
 
 ## Cómo ejecutar
 
-**Requisitos:** Java 17+, Maven, Node.js 18+ (pruebas y servidor estático del frontend), PowerShell (Windows). Por defecto arranca con **H2 en memoria**, sin PostgreSQL.
+**Requisitos:** Java 17+, Maven, Node.js 18+ (pruebas y servidor estático del frontend), PowerShell (Windows). Por defecto arranca sin PostgreSQL: `sami-usuarios` usa **H2 en archivo** (`sami-uce/.run/data/usuarios`) para conservar las cuentas entre reinicios y los demás servicios usan H2 en memoria.
 
 1. **Compilar los cinco módulos backend** (genera los `.jar`):
    ```powershell
@@ -78,20 +78,28 @@ Ver issues fundacionales: #1 roles, #2 flujo ramas, #3 backlog Sprint 1, #4 cere
    cd ../../sami-orion/sami-orion
    mvn -DskipTests package
    ```
-2. **Arrancar todo** (sami-sismos `:8081`, sami-usuarios `:8082`, sami-familia-sos `:8083`, sami-alertas `:8084`, sami-orion `:8085`, frontend `:5500`, H2 en memoria). ORION es opcional: sin clave responde con datos de USGS.
+2. **Arrancar todo** (sami-sismos `:8081`, sami-usuarios `:8082`, sami-familia-sos `:8083`, sami-alertas `:8084`, sami-orion `:8085`, frontend `:5500`; `sami-usuarios` con H2 en archivo y el resto en memoria). ORION es opcional: sin clave responde con datos de USGS.
    ```powershell
    cd sami-uce
    $env:SAMI_ORION_API_KEY="tu-clave-gratuita"   # opcional; solo en esta sesión
    .\run-local.ps1           # arranca los 6 procesos
    .\run-local.ps1 -Parar    # detiene los 6 procesos
    ```
-   Abrir `http://localhost:5500`. El panel administrativo está en `http://localhost:5500/admin.html` y solo entra el rol `ADMINISTRADOR`. El script crea una cuenta local de demostración: `admin@sami.test` / `Admin123!` (no definir esas variables en producción). También genera un `SAMI_JWT_SECRET` aleatorio de desarrollo; en despliegue inyectarlo por entorno (nunca en el repo) junto con `SPRING_DATASOURCE_PASSWORD`. El frontend se sirve con `frontend/serve.mjs` (Node), que entrega los `.js` como `text/javascript`: así no depende del registro MIME de Windows, que en algunos equipos los declara `text/plain` y deja el mapa en blanco.
+   Abrir `http://localhost:5500`. El panel administrativo está en `http://localhost:5500/admin.html` y solo entra el rol `ADMINISTRADOR`. El script crea una cuenta local de demostración: `admin@sami.test` / `Admin123!` (no definir esas variables en producción). El secreto JWT se genera una sola vez en `sami-uce/.run/jwt.secret` (ignorado por Git) y se reutiliza en los siguientes arranques; si defines `SAMI_JWT_SECRET` en el entorno, ese valor tiene prioridad. Las cuentas se guardan en `sami-uce/.run/data/usuarios` y sobreviven al reinicio. El frontend se sirve con `frontend/serve.mjs` (Node), que entrega los `.js` como `text/javascript`: así no depende del registro MIME de Windows, que en algunos equipos los declara `text/plain` y deja el mapa en blanco.
 3. **Pruebas** (build en verde; ver sección *Verificación*):
    ```powershell
    mvn -q test                                              # en cada módulo backend
    cd sami-uce/frontend ; npm test                          # Node nativo, sin framework
    ```
-   Producción con PostgreSQL: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SAMI_JWT_SECRET` por variables de entorno. Contrato REST intacto (`docs/REQUERIMIENTOS-SAMI.md`, Confluence 11/12).
+   **PostgreSQL local para `sami-usuarios`:** define las variables solo en la sesión de PowerShell (nunca escribas la contraseña en el repositorio, el README ni el código):
+   ```powershell
+   $env:SAMI_DB_URL="jdbc:postgresql://localhost:5432/sami_db"
+   $env:SAMI_DB_USER="sami"
+   $env:SAMI_DB_PASSWORD="tu-clave-local"   # solo en esta sesión
+   $env:SAMI_JWT_SECRET="secreto-largo-aleatorio"   # opcional; si falta se usa .run/jwt.secret
+   cd sami-uce ; .\run-local.ps1
+   ```
+   Con `SAMI_DB_URL` definida, `sami-usuarios` usa el driver PostgreSQL y `ddl-auto=update`; sin ella usa H2 en archivo. En despliegue, los demás servicios toman `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, y todos usan `SAMI_JWT_SECRET` por variables de entorno. Contrato REST intacto (`docs/REQUERIMIENTOS-SAMI.md`, Confluence 11/12).
 
 ## Declaración de uso de IA
 

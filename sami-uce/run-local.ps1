@@ -1,5 +1,5 @@
 # ============================================================
-# SAMI-UCE: arranque local en memoria (H2), sin PostgreSQL (requiere Java 17+, Node.js 18+ y los .jar compilados)
+# SAMI-UCE: arranque local con H2 en archivo para usuarios (requiere Java 17+, Node.js 18+ y los .jar compilados)
 # Levanta: sami-sismos :8081, sami-usuarios :8082, sami-familia-sos :8083,
 #          sami-alertas :8084, sami-orion :8085 y frontend :5500
 # Uso:    .\run-local.ps1          (arranca todo)
@@ -57,17 +57,18 @@ foreach ($jar in $jars) {
     }
 }
 
-# --- Variables H2 en memoria (modo PostgreSQL para SQL compatible) ---
-$env:SPRING_DATASOURCE_URL            = "jdbc:h2:mem:sami_local;DB_CLOSE_DELAY=-1;MODE=PostgreSQL"
-$env:SPRING_DATASOURCE_USERNAME       = "sa"
-$env:SPRING_DATASOURCE_PASSWORD       = ""
-$env:SPRING_DATASOURCE_DRIVER_CLASS_NAME = "org.h2.Driver"
-# Secreto de desarrollo local: se genera aleatorio en cada arranque.
-# En despliegue, inyectar SAMI_JWT_SECRET desde el gestor de secretos.
+# --- Secreto JWT persistente, fuera del repositorio ---
+# Si SAMI_JWT_SECRET ya está en el entorno, tiene prioridad y no se toca el archivo.
+$jwtFile = Join-Path $run "jwt.secret"
 if (-not $env:SAMI_JWT_SECRET) {
-    $bytes = New-Object byte[] 48
-    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-    $env:SAMI_JWT_SECRET = [Convert]::ToBase64String($bytes)
+    if (Test-Path $jwtFile) {
+        $env:SAMI_JWT_SECRET = ([IO.File]::ReadAllText($jwtFile)).Trim()
+    } else {
+        $bytes = New-Object byte[] 48
+        [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $env:SAMI_JWT_SECRET = [Convert]::ToBase64String($bytes)
+        [IO.File]::WriteAllText($jwtFile, $env:SAMI_JWT_SECRET)
+    }
 }
 
 # Cuenta ADMINISTRADOR de demostración local. Solo se crea si no existe.
@@ -78,15 +79,29 @@ if (-not $env:SAMI_DEMO_ADMIN_EMAIL) {
     $env:SAMI_DEMO_ADMIN_PASSWORD = "Admin123!"
 }
 
+# sami-usuarios usa SAMI_DB_URL (PostgreSQL) o, si no existe, H2 en archivo.
+# Se arranca antes de exportar SPRING_DATASOURCE_* de los demás servicios para
+# que esas variables no lo desvíen a la base en memoria.
+New-Item -ItemType Directory -Force -Path (Join-Path $run "data") | Out-Null
+foreach ($nombre in @("SPRING_DATASOURCE_URL", "SPRING_DATASOURCE_USERNAME",
+                      "SPRING_DATASOURCE_PASSWORD", "SPRING_DATASOURCE_DRIVER_CLASS_NAME")) {
+    Remove-Item "Env:$nombre" -ErrorAction SilentlyContinue
+}
+Start-Process -FilePath $Java -WorkingDirectory $root `
+    -ArgumentList "-jar", "backend\sami-usuarios\sami-usuarios\target\sami-usuarios-0.0.1-SNAPSHOT.jar" `
+    -RedirectStandardOutput (Join-Path $run "usuarios.out.log") -RedirectStandardError (Join-Path $run "usuarios.err.log") `
+    -WindowStyle Hidden -PassThru | ForEach-Object { $_.Id | Set-Content (Join-Path $run "usuarios.pid"); "sami-usuarios:8082 PID $($_.Id)" }
+
+# --- Demás servicios: H2 en memoria (modo PostgreSQL para SQL compatible) ---
+$env:SPRING_DATASOURCE_URL            = "jdbc:h2:mem:sami_local;DB_CLOSE_DELAY=-1;MODE=PostgreSQL"
+$env:SPRING_DATASOURCE_USERNAME       = "sa"
+$env:SPRING_DATASOURCE_PASSWORD       = ""
+$env:SPRING_DATASOURCE_DRIVER_CLASS_NAME = "org.h2.Driver"
+
 Start-Process -FilePath $Java -WorkingDirectory (Join-Path $root "backend\sami-sismos\sami-sismos") `
     -ArgumentList "-jar", "target\sami-sismos-0.0.1-SNAPSHOT.jar" `
     -RedirectStandardOutput (Join-Path $run "sismos.out.log") -RedirectStandardError (Join-Path $run "sismos.err.log") `
     -WindowStyle Hidden -PassThru | ForEach-Object { $_.Id | Set-Content (Join-Path $run "sismos.pid"); "sami-sismos  :8081 PID $($_.Id)" }
-
-Start-Process -FilePath $Java -WorkingDirectory (Join-Path $root "backend\sami-usuarios\sami-usuarios") `
-    -ArgumentList "-jar", "target\sami-usuarios-0.0.1-SNAPSHOT.jar" `
-    -RedirectStandardOutput (Join-Path $run "usuarios.out.log") -RedirectStandardError (Join-Path $run "usuarios.err.log") `
-    -WindowStyle Hidden -PassThru | ForEach-Object { $_.Id | Set-Content (Join-Path $run "usuarios.pid"); "sami-usuarios:8082 PID $($_.Id)" }
 
 Start-Process -FilePath $Java -WorkingDirectory (Join-Path $root "backend\sami-familia-sos\sami-familia-sos") `
     -ArgumentList "-jar", "target\sami-familia-sos-0.0.1-SNAPSHOT.jar" `

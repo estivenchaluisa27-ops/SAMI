@@ -4,7 +4,7 @@
 import { URL_API, URL_USGS } from "./config.js";
 import { filtrarPorAmbito, leerAmbito } from "./ambito.js";
 import { clasePorMagnitud } from "./semaphore.js";
-import { limpiarSesion } from "./session.js";
+import { manejarNoAutorizado } from "./session.js";
 
 // Devuelve { sismos: [...], fuente: "nuestro servidor (MS1)" | "USGS directo", ambito }
 export async function obtenerSismos(opciones = {}) {
@@ -21,9 +21,12 @@ export async function obtenerSismos(opciones = {}) {
         }
 
         const r = await fetch(url.toString(), { cache: "no-store" });
-        if (r.status === 401 || r.status === 403) {
-            limpiarSesion();
+        if (r.status === 401) {
+            manejarNoAutorizado(r);
             throw new Error("sesión vencida");
+        }
+        if (r.status === 403) {
+            throw new Error("acceso denegado");
         }
         if (!r.ok) throw new Error("el backend respondió " + r.status);
         const d = await r.json();

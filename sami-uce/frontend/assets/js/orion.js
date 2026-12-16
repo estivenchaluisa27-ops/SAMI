@@ -6,6 +6,7 @@
 // IA vive solo en sami-orion; aquí nunca se maneja.
 import { URL_API_ORION } from "./config.js";
 import { leerAmbito } from "./ambito.js";
+import { manejarNoAutorizado } from "./session.js";
 
 export const MAX_MENSAJE = 500;
 export const MAX_TURNOS = 6;
@@ -253,6 +254,10 @@ export function iniciarOrion(opciones = {}) {
                 body: JSON.stringify(peticion),
                 signal: control ? control.signal : undefined
             });
+            if (respuesta.status === 401) {
+                manejarNoAutorizado(respuesta);
+                throw new Error("Sesión expirada o inválida");
+            }
             const datos = await respuesta.json().catch(() => ({}));
             if (!respuesta.ok) {
                 const detalle = typeof datos?.message === "string" ? datos.message : "";

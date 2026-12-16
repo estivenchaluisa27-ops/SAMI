@@ -5,7 +5,7 @@ import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRAD
 import { obtenerSismos } from "./sismos-source.js";
 import { contarPorClase, etiquetaAmbito, guardarAmbito, leerAmbito } from "./ambito.js";
 import { iniciarOrion } from "./orion.js";
-import { limpiarSesion, rolDelToken, tokenVigente } from "./session.js";
+import { MENSAJE_SESION_EXPIRADA, limpiarSesion, rolDelToken, tokenVigente } from "./session.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
 import { mostrarError, ocultarDetalle as ocultarDetallePanel, ocultarPanelMovil, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarPanelFlotante, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
 import { bucketAntiguedad } from "./semaphore.js";
@@ -21,7 +21,7 @@ const usuarioGuardado = localStorage.getItem("sami_usuario");
 
 if (!tokenSesion || !usuarioGuardado || !tokenVigente(tokenSesion)) {
     // Sin sesión o con el JWT vencido: limpiar y volver al login (RN-18)
-    limpiarSesion();
+    limpiarSesion(tokenSesion ? MENSAJE_SESION_EXPIRADA : undefined);
 } else {
     // Sí inició sesión → mostrar saludo en el panel
     try {

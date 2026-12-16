@@ -249,7 +249,7 @@
 
     <script type="module">
         import { obtenerSismos } from "./assets/js/sismos-source.js";
-        import { limpiarSesion, tokenVigente } from "./assets/js/session.js";
+        import { MENSAJE_SESION_EXPIRADA, limpiarSesion, tokenVigente } from "./assets/js/session.js";
         import { clasePorMagnitud } from "./assets/js/semaphore.js";
         import { TEXTO_SIN_SISMOS_ECUADOR, TEXTO_SIN_SISMOS_MUNDO } from "./assets/js/config.js";
         import { guardarAmbito, leerAmbito } from "./assets/js/ambito.js";
@@ -265,7 +265,7 @@
         const token = localStorage.getItem("sami_jwt");
         const usuario = localStorage.getItem("sami_usuario");
         if (!tokenVigente(token) || !usuario) {
-            limpiarSesion();
+            limpiarSesion(token ? MENSAJE_SESION_EXPIRADA : undefined);
         } else {
             try {
                 const u = JSON.parse(usuario);
