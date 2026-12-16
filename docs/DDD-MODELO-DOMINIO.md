@@ -29,6 +29,8 @@ El lenguaje ubicuo es el vocabulario del negocio, no una lista de clases. Para q
 | Ingesta | Ciclo que consulta la fuente, normaliza y reconcilia los sismos cada 60 segundos. | `SismoService.actualizar()` + `SismoScheduler` | Monitoreo Sísmico | RN-03 |
 | Corrección | Cambio de datos de un sismo ya guardado, originado solo en la fuente. | `Sismo.actualizarCon(...)` | Monitoreo Sísmico | RN-02, RN-06 |
 | Ventana semanal | Periodo de los últimos siete días que SAMI consulta y muestra. | `SismoService.VENTANA` | Monitoreo Sísmico | RN-09 |
+| Ámbito geográfico | Selección **Ecuador / Mundo** que filtra lista, mapa y contadores. Ecuador es el valor inicial del producto; el backend conserva `mundo` como defecto compatible. | `AmbitoGeografico` (`domain/model/AmbitoGeografico.java`); `AmbitoConsulta` en ORION | Monitoreo Sísmico / Asistente | — |
+| Asistente | Diálogo que responde con datos verificables de USGS y, solo si hay clave, con IA. No guarda conversaciones ni predice sismos. | `OrionService`, `IntentRouter` | Asistente | — |
 | Clase de sismo | Categoría visual derivada de la magnitud: verde, naranja o rojo. No se persiste. | `ClaseSismo` | Lectura y Riesgo | RN-08 |
 | Antigüedad | Tiempo transcurrido desde el sismo, usado para la opacidad del mapa. No se persiste. | `AntiguedadSismo` | Lectura y Riesgo | RN-21 |
 | Estado del servicio | Última actualización, último error y total de sismos guardados. | `SismoService.ultimaActualizacion()`, `ultimoError()`, `totalGuardados()` | Monitoreo Sísmico | RN-04, RN-13 |
@@ -75,7 +77,8 @@ El lenguaje ubicuo es el vocabulario del negocio, no una lista de clases. Para q
 |---|---|---|---|---|
 | Monitoreo Sísmico | Backend | `sami-sismos` · :8081 | `Sismo` y sus objetos de valor | Tabla `sismos` |
 | Identidad y Accesos | Backend | `sami-usuarios` · :8082 | `Usuario` y sus objetos de valor | Tabla `usuarios` |
-| Lectura y Riesgo | Presentación | `frontend` · :5500 | Modelo de vista (JS) | `localStorage` para el JWT |
+| Asistente | Backend | `sami-orion` · :8085 | `ConsultaSismos`, `TurnoChat`, `RespuestaOrion` | Sin persistencia de conversaciones |
+| Lectura y Riesgo | Presentación | `frontend` · :5500 | Modelo de vista (JS) | `localStorage` para el JWT y `sami.ambito` |
 
 ### 3.2 Relaciones
 
@@ -102,6 +105,9 @@ Monitoreo Sísmico  <-- Separate Ways -->  Identidad y Accesos
 | USGS → Monitoreo Sísmico | **Anti-Corruption Layer** | GeoJSON traducido a `Sismo` | `UsgsClient`, `UsgsRespuesta` | El formato externo no entra al dominio. |
 | Monitoreo Sísmico → Lectura y Riesgo | **Open Host Service + Published Language** | JSON de `SismoVista` y `RespuestaSismos` | `SismoController` | El frontend no importa clases del dominio. |
 | Identidad y Accesos → Lectura y Riesgo | **Open Host Service + Published Language** | JSON de `UsuarioDTO`, `AuthResponse` y JWT | `AuthController`, `JwtAuthFilter` | El frontend no conoce `Usuario` ni `PasswordHash`. |
+| Monitoreo Sísmico → Asistente | **Open Host Service + Published Language** | `GET /api/sismos?ambito=…&limite=…` | `SismosRestAdapter` | Solo se consume JSON; `sami-orion` no importa el dominio de sismos. |
+| Asistente → Lectura y Riesgo | **Open Host Service + Published Language** | `POST /api/orion/chat`, `GET /api/orion/estado` | `OrionController`, `orion.js` | El navegador nunca recibe la clave ni habla con el proveedor de IA. |
+| Asistente → Proveedor de IA | **Anti-Corruption Layer** | Bloque `<DATOS>` + historial acotado | `OpenAiCompatibleChatProvider` | No salen datos personales; el dominio no depende del proveedor. |
 | Monitoreo Sísmico ↔ Identidad y Accesos | **Separate Ways** | Sin llamadas ni imports | Dos `pom.xml`, dos paquetes raíz | Un cambio no obliga a recompilar el otro. |
 | Lectura y Riesgo → ambos | **Conformist** | Consume el contrato publicado | `frontend/js/*` | Si el JSON cambia, se versiona el contrato. |
 | Ambos → Persistencia | Infraestructura | Adaptadores JPA | `*PersistenceAdapter` | Tablas separadas; sin joins cruzados. |
@@ -113,6 +119,19 @@ Monitoreo Sísmico  <-- Separate Ways -->  Identidad y Accesos
 - La base compartida es una decisión de infraestructura, no un *shared kernel*: no se comparten entidades ni tablas.
 - La ACL de USGS absorbe cambios del GeoJSON; el contrato REST absorbe cambios internos.
 - El contexto de presentación es *conformist* al contrato publicado.
+- El **Asistente** no guarda conversaciones ni crea un modelo paralelo de sismos: consulta el contrato de Monitoreo Sísmico y resume. La IA es un adaptador reemplazable; sin clave, el caso de uso sigue respondiendo en modo datos.
+
+### 3.4 Contexto Asistente (ORION)
+
+| Elemento | Implementación |
+|---|---|
+| Caso de uso | `OrionService.responder(mensaje, historial, ambito)` |
+| Enrutamiento determinista | `IntentRouter` (último, últimos N, más fuerte, conteo, consejo) |
+| Contexto | `ConstructorContexto` arma `<DATOS>` con fecha/hora de Ecuador, 15 sismos locales, 10 más fuertes del mundo y conteos |
+| Puertos | `SismosPort` (Monitoreo Sísmico) y `ChatProviderPort` (proveedor compatible OpenAI) |
+| Adaptadores | `SismosRestAdapter` y `OpenAiCompatibleChatProvider` |
+| Frontera de datos | Solo sismos y conteos; nunca datos personales ni ubicaciones del usuario |
+| Persistencia | Ninguna: el servidor no guarda mensajes; el navegador acota el historial a 6 turnos |
 
 ---
 
