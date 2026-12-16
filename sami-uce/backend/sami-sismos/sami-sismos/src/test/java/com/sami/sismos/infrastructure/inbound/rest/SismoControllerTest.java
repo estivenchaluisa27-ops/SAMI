@@ -110,6 +110,24 @@ class SismoControllerTest {
         assertEquals(HttpStatus.BAD_REQUEST, limite.getStatusCode());
     }
 
+    @Test
+    void ambitoEcuadorQuedaVacioSiSoloHayEventosDeOtrosPaises() {
+        repositorio.datos.clear();
+        Instant ahora = Instant.now();
+        repositorio.datos.put("texas", sismo("texas", "Texas", 31.0, -99.0, 4.2, ahora));
+        repositorio.datos.put("alaska", sismo("alaska", "Alaska", 61.0, -150.0, 4.5, ahora));
+        repositorio.datos.put("california", sismo("california", "California", 36.5, -120.0, 4.1, ahora));
+
+        RespuestaSismos respuesta = controlador.listar(null, null, "ecuador", null);
+
+        assertEquals(0, respuesta.total());
+        assertTrue(respuesta.sismos().isEmpty());
+        assertEquals(0L, respuesta.conteo().get("rojo"));
+        assertEquals(0L, respuesta.conteo().get("naranja"));
+        assertEquals(0L, respuesta.conteo().get("verde"));
+        assertEquals(3, controlador.listar(null, null, "mundo", null).total());
+    }
+
     private static class FuenteVacia implements FuenteSismosPort {
         @Override
         public List<Sismo> obtenerSemana() {

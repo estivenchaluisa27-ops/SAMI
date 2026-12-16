@@ -1,15 +1,12 @@
 // =====================================================
-// ÁMBITO GEOGRÁFICO: Ecuador / Mundo
+// ÁMBITO GEOGRÁFICO: Ecuador / Mundo (estado de interfaz)
 // =====================================================
-// Misma heurística que el dominio de sami-sismos:
-//   1) el lugar menciona Ecuador o Galápagos;
-//   2) si termina en un país vecino (Colombia, Perú), no es de Ecuador;
-//   3) la coordenada cae en la caja continental o en la de Galápagos.
-// Se usa también con el respaldo directo a USGS, que no conoce `ambito`.
+// El frontend ya no decide si un sismo es de Ecuador: solo persiste la
+// selección y la envía al backend. La única fuente de verdad del filtro es
+// AmbitoGeografico + TerritorioEcuador (polígono) en sami-sismos, compartida
+// por el mapa y por Noticias a través de sismos-source.js.
 import {
     AMBITO_POR_DEFECTO,
-    CAJA_ECUADOR,
-    CAJA_GALAPAGOS,
     CLAVE_AMBITO
 } from "./config.js";
 
@@ -39,40 +36,6 @@ export function guardarAmbito(valor) {
 
 export function etiquetaAmbito(ambito) {
     return ambito === "mundo" ? "Mundo" : "Ecuador";
-}
-
-function normalizar(texto) {
-    return String(texto || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase();
-}
-
-function enCaja(lat, lng, caja) {
-    return lat >= caja.sur && lat <= caja.norte
-        && lng >= caja.oeste && lng <= caja.este;
-}
-
-/** Misma regla que AmbitoGeografico.esDeEcuador del backend. */
-export function esSismoDeEcuador(sismo) {
-    if (!sismo) return false;
-    const lugar = normalizar(sismo.lugar);
-
-    if (lugar.includes("ecuador") || lugar.includes("galapagos")) return true;
-
-    const ultimo = lugar.split(",").pop().trim();
-    if (ultimo.endsWith("colombia") || ultimo.endsWith("peru")) return false;
-
-    const lat = Number(sismo.lat);
-    const lng = Number(sismo.lng);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
-
-    return enCaja(lat, lng, CAJA_ECUADOR) || enCaja(lat, lng, CAJA_GALAPAGOS);
-}
-
-export function filtrarPorAmbito(sismos, ambito = leerAmbito()) {
-    const lista = Array.isArray(sismos) ? sismos : [];
-    return ambito === "mundo" ? lista.slice() : lista.filter(esSismoDeEcuador);
 }
 
 /** Conteo por clase de magnitud; siempre devuelve las tres claves. */

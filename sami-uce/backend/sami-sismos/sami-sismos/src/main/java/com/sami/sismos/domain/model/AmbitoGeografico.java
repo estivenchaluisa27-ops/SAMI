@@ -1,21 +1,26 @@
 package com.sami.sismos.domain.model;
 
 import java.text.Normalizer;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Ambito geografico de una consulta de sismos.
  *
  * <p>USGS entrega eventos de todo el mundo y no marca el pais de forma
- * estructurada: el pais viaja dentro del texto de {@code lugar}. Por eso
- * "sismo de Ecuador" se decide con una heuristica explicita y conservadora:</p>
+ * estructurada: el pais viaja dentro del texto de {@code lugar}. La regla,
+ * en este orden, decide si un sismo es de Ecuador:</p>
  *
  * <ol>
- *   <li>El lugar menciona Ecuador o Galapagos.</li>
- *   <li>El ultimo segmento del lugar nombra un pais vecino (Colombia, Peru):
- *       se descarta, aunque la coordenada caiga cerca de la frontera.</li>
- *   <li>La coordenada cae dentro de la caja del Ecuador continental o de la
- *       caja de Galapagos.</li>
+ *   <li>El lugar termina en otro pais y no menciona Ecuador ni Galapagos:
+ *       se descarta (por ejemplo, un evento de Peru o Colombia cerca de la
+ *       frontera).</li>
+ *   <li>El lugar menciona Ecuador o Galapagos: pertenece.</li>
+ *   <li>La coordenada cae dentro del poligono de Ecuador continental o de
+ *       Galapagos (GeoJSON simplificado de Natural Earth): pertenece.</li>
+ *   <li>En cualquier otro caso: no pertenece.</li>
  * </ol>
  *
  * <p>Es una regla de dominio, sin Spring ni JPA. Si mas adelante se integra
@@ -29,17 +34,12 @@ public enum AmbitoGeografico {
     /** La API conserva su comportamiento historico (todo el mundo) si no se pide ambito. */
     public static final AmbitoGeografico POR_DEFECTO = MUNDO;
 
-    // Ecuador continental (incluye la franja costera y estribaciones andinas).
-    private static final double CONTINENTAL_LAT_MIN = -5.1;
-    private static final double CONTINENTAL_LAT_MAX = 1.5;
-    private static final double CONTINENTAL_LNG_MIN = -81.2;
-    private static final double CONTINENTAL_LNG_MAX = -75.1;
-
-    // Archipielago de Galapagos.
-    private static final double GALAPAGOS_LAT_MIN = -1.6;
-    private static final double GALAPAGOS_LAT_MAX = 0.8;
-    private static final double GALAPAGOS_LNG_MIN = -92.5;
-    private static final double GALAPAGOS_LNG_MAX = -89.0;
+    /**
+     * Nombres de paises (en ingles, como los entrega USGS) que permiten
+     * reconocer un lugar que termina en otro pais. Se construye con los
+     * nombres ISO del JDK mas alias frecuentes de USGS.
+     */
+    private static final Set<String> OTROS_PAISES = construirPaises();
 
     private final String etiqueta;
 
@@ -79,55 +79,88 @@ public enum AmbitoGeografico {
     }
 
     /**
-     * Heuristica publica para poder probarla y reutilizarla (por ejemplo, en
-     * el respaldo directo a USGS del navegador).
+     * Regla publica para poder probarla y explicar el filtro. El filtro real
+     * del navegador es el backend; el frontend no decide Ecuador.
      */
     public static boolean esDeEcuador(Sismo sismo) {
         if (sismo == null) {
             return false;
         }
         String lugar = normalizar(sismo.getLugar().valor());
+        boolean mencionaEcuador = mencionaEcuador(lugar);
 
-        if (mencionaEcuador(lugar)) {
-            return true;
-        }
-        if (terminaEnPaisVecino(lugar)) {
+        if (!mencionaEcuador && terminaEnOtroPais(lugar)) {
             return false;
+        }
+        if (mencionaEcuador) {
+            return true;
         }
 
         double lat = sismo.getCoordenada().latitud();
         double lng = sismo.getCoordenada().longitud();
-        return enCaja(lat, lng, CONTINENTAL_LAT_MIN, CONTINENTAL_LAT_MAX,
-                CONTINENTAL_LNG_MIN, CONTINENTAL_LNG_MAX)
-                || enCaja(lat, lng, GALAPAGOS_LAT_MIN, GALAPAGOS_LAT_MAX,
-                GALAPAGOS_LNG_MIN, GALAPAGOS_LNG_MAX);
+        return TerritorioEcuador.contiene(lat, lng);
     }
 
     private static boolean mencionaEcuador(String lugarNormalizado) {
         return lugarNormalizado.contains("ecuador") || lugarNormalizado.contains("galapagos");
     }
 
-    /**
-     * USGS suele terminar el lugar con el pais ("..., Colombia"). Si el ultimo
-     * segmento es un pais vecino y no se menciono Ecuador, el evento no es
-     * ecuatoriano aunque la coordenada ronde la frontera.
-     */
-    private static boolean terminaEnPaisVecino(String lugarNormalizado) {
+    private static boolean terminaEnOtroPais(String lugarNormalizado) {
         int coma = lugarNormalizado.lastIndexOf(',');
         String ultimo = coma >= 0 ? lugarNormalizado.substring(coma + 1) : lugarNormalizado;
-        String limpio = ultimo.trim();
-        return limpio.endsWith("colombia") || limpio.endsWith("peru");
+        String pais = normalizarPais(ultimo);
+        if (pais.isEmpty()) {
+            return false;
+        }
+        if (OTROS_PAISES.contains(pais)) {
+            return true;
+        }
+        for (String nombre : OTROS_PAISES) {
+            if (pais.endsWith(" " + nombre)) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    private static boolean enCaja(double lat, double lng,
-                                  double latMin, double latMax,
-                                  double lngMin, double lngMax) {
-        return lat >= latMin && lat <= latMax && lng >= lngMin && lng <= lngMax;
+    private static Set<String> construirPaises() {
+        Set<String> paises = new HashSet<>();
+        for (String codigo : Locale.getISOCountries()) {
+            String nombre = new Locale.Builder()
+                    .setRegion(codigo)
+                    .build()
+                    .getDisplayCountry(Locale.ENGLISH);
+            String normalizado = normalizarPais(nombre);
+            if (!normalizado.isEmpty()) {
+                paises.add(normalizado);
+            }
+        }
+        List<String> alias = List.of(
+                "United States", "USA", "U.S.", "United States of America",
+                "Russia", "South Korea", "North Korea", "Turkey", "Czech Republic",
+                "Ivory Coast", "Cape Verde", "Swaziland", "Macedonia", "Burma",
+                "Laos", "Vietnam", "Syria", "Bolivia", "Venezuela", "Tanzania",
+                "Moldova", "Brunei", "Democratic Republic of the Congo", "Congo",
+                "East Timor", "Palestine", "Vatican City", "Iran", "Taiwan",
+                "Micronesia", "Puerto Rico", "French Guiana", "Falkland Islands"
+        );
+        for (String nombre : alias) {
+            paises.add(normalizarPais(nombre));
+        }
+        paises.remove("ecuador");
+        paises.remove("");
+        return Set.copyOf(paises);
     }
 
     private static String normalizar(String texto) {
         String sinAcentos = Normalizer.normalize(texto, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "");
         return sinAcentos.toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizarPais(String texto) {
+        return normalizar(texto == null ? "" : texto)
+                .replaceAll("[^a-z0-9]+", " ")
+                .trim();
     }
 }

@@ -25,10 +25,9 @@ export const COLOR = { rojo: "#ff4136", naranja: "#ff9f1c", verde: "#2ecc71" };
 export const AMBITO_POR_DEFECTO = "ecuador";
 export const CLAVE_AMBITO = "sami.ambito";
 
-// Caja del Ecuador continental: [oeste, sur, este, norte].
-export const CAJA_ECUADOR = { oeste: -81.2, sur: -5.1, este: -75.1, norte: 1.5 };
-// Caja de Galápagos: los sismos del archipiélago también son de Ecuador.
-export const CAJA_GALAPAGOS = { oeste: -92.5, sur: -1.6, este: -89.0, norte: 0.8 };
+// Límites solo para encuadrar la cámara del mapa; el filtro territorial
+// vive en el backend (AmbitoGeografico + poligono TerritorioEcuador).
+export const ENCUADRE_ECUADOR = { oeste: -81.2, sur: -5.1, este: -75.1, norte: 1.5 };
 
 export const TEXTO_SIN_SISMOS_ECUADOR =
     "USGS no registra sismos en Ecuador en la última semana. El IGEPN puede tener más información.";

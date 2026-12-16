@@ -1,12 +1,14 @@
 // =====================================================
-// FUENTE DE DATOS: backend primero, USGS como respaldo
+// FUENTE DE DATOS: backend primero (filtra por ámbito), USGS de respaldo
 // =====================================================
 import { URL_API, URL_USGS } from "./config.js";
-import { filtrarPorAmbito, leerAmbito } from "./ambito.js";
+import { leerAmbito } from "./ambito.js";
 import { clasePorMagnitud } from "./semaphore.js";
 import { manejarNoAutorizado } from "./session.js";
 
-// Devuelve { sismos: [...], fuente: "nuestro servidor (MS1)" | "USGS directo", ambito }
+// Devuelve { sismos: [...], fuente: "nuestro servidor (MS1)" | "USGS directo", ambito }.
+// La lista del backend se devuelve tal cual: el frontend no vuelve a decidir
+// qué sismo pertenece a Ecuador (una sola fuente de verdad, mapa y Noticias).
 export async function obtenerSismos(opciones = {}) {
     const ambito = opciones.ambito === "mundo" || opciones.ambito === "ecuador"
         ? opciones.ambito
@@ -32,17 +34,24 @@ export async function obtenerSismos(opciones = {}) {
         const d = await r.json();
         const sismos = d.sismos.map(s => ({ ...s, clase: s.clase ?? clasePorMagnitud(s.mag) }));
         return {
-            // El backend ya filtra por ámbito; el filtro local cubre despliegues
-            // antiguos que todavía ignoran el parámetro.
-            sismos: filtrarPorAmbito(sismos, ambito),
+            sismos,
             fuente: "nuestro servidor (MS1)",
             ambito
         };
     } catch (e) {
         if (e.message === "sesión vencida") throw e;
-        console.warn("Backend no disponible, se usa USGS directo:", e.message);
+        console.warn("Backend no disponible:", e.message);
+        // El respaldo directo a USGS no conoce el ámbito Ecuador y el frontend
+        // no debe decidirlo por su cuenta: en Ecuador el backend es obligatorio.
+        if (ambito === "ecuador") {
+            throw new Error(
+                "No se pudo consultar el ámbito Ecuador en el servidor: " + e.message,
+                { cause: e }
+            );
+        }
     }
 
+    // Respaldo solo para Mundo: USGS entrega todos los eventos de la semana.
     const respuesta = await fetch(URL_USGS);
     if (!respuesta.ok) throw new Error("USGS respondió " + respuesta.status);
     const datos = await respuesta.json();
@@ -59,7 +68,7 @@ export async function obtenerSismos(opciones = {}) {
             clase: clasePorMagnitud(f.properties.mag)
         }));
     return {
-        sismos: filtrarPorAmbito(sismos, ambito),
+        sismos,
         fuente: "USGS directo",
         ambito
     };

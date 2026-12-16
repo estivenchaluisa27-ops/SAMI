@@ -41,14 +41,14 @@ test("la petición al backend envía ambito y limite", async () => {
     assert.equal(url.searchParams.get("limite"), "5");
 });
 
-test("el backend filtra por ámbito y la clase se recalcula si falta", async () => {
+test("el frontend no refiltra la lista que devuelve el backend y recalcula la clase faltante", async () => {
     const llamadas = [];
 
     await conFetch(async url => {
         llamadas.push(String(url));
         return respuestaJson({
             sismos: [
-                sismoBackend("ec-1", "Muisne, Ecuador", 0.5, -80.1, 6.1),
+                sismoBackend("ec-1", "Atacames, Ecuador", 0.87, -79.85, 6.1),
                 sismoBackend("jp-1", "Tokio, Japón", 35.6, 139.7, 3.2)
             ]
         });
@@ -57,15 +57,33 @@ test("el backend filtra por ámbito y la clase se recalcula si falta", async () 
 
         assert.equal(resultado.fuente, "nuestro servidor (MS1)");
         assert.equal(resultado.ambito, "ecuador");
-        assert.equal(resultado.sismos.length, 1);
-        assert.equal(resultado.sismos[0].id, "ec-1");
+        assert.deepEqual(resultado.sismos.map(s => s.id), ["ec-1", "jp-1"]);
         assert.equal(resultado.sismos[0].clase, "rojo");
+        assert.equal(resultado.sismos[1].clase, "verde");
     });
 
     assert.match(llamadas[0], /ambito=ecuador/);
 });
 
-test("si el backend falla, el respaldo USGS también respeta Ecuador", async () => {
+test("si el backend falla en Ecuador no se usa USGS directo ni se filtra en el navegador", async () => {
+    const llamadas = [];
+
+    await conFetch(async url => {
+        llamadas.push(String(url));
+        if (String(url).includes("/api/sismos")) throw new Error("backend caído");
+        return respuestaJson({ features: [] });
+    }, async () => {
+        await assert.rejects(
+            () => obtenerSismos({ ambito: "ecuador" }),
+            /No se pudo consultar el ámbito Ecuador en el servidor/
+        );
+    });
+
+    assert.equal(llamadas.length, 1);
+    assert.match(llamadas[0], /\/api\/sismos\?ambito=ecuador/);
+});
+
+test("si el backend falla en Mundo, el respaldo USGS devuelve todos los eventos", async () => {
     const llamadas = [];
 
     const features = [
@@ -92,11 +110,11 @@ test("si el backend falla, el respaldo USGS también respeta Ecuador", async () 
         if (texto.includes("/api/sismos")) throw new Error("backend caído");
         return respuestaJson({ features });
     }, async () => {
-        const resultado = await obtenerSismos({ ambito: "ecuador" });
+        const resultado = await obtenerSismos({ ambito: "mundo" });
 
         assert.equal(resultado.fuente, "USGS directo");
-        assert.equal(resultado.ambito, "ecuador");
-        assert.deepEqual(resultado.sismos.map(s => s.id), ["us-ec"]);
+        assert.equal(resultado.ambito, "mundo");
+        assert.deepEqual(resultado.sismos.map(s => s.id), ["us-ec", "us-jp"]);
         assert.equal(resultado.sismos[0].clase, "naranja");
     });
 
@@ -116,4 +134,31 @@ test("sin ámbito explícito se usa el persistido (Ecuador por defecto)", async 
 
     assert.match(urlLlamada, /ambito=ecuador/);
     assert.doesNotMatch(urlLlamada, /limite=/);
+});
+
+test("carga inicial y cambio de ámbito consultan la misma fuente con el ámbito pedido", async () => {
+    const llamadas = [];
+
+    await conFetch(async url => {
+        const texto = String(url);
+        llamadas.push(texto);
+        const ambito = new URL(texto).searchParams.get("ambito");
+        const sismos = ambito === "ecuador"
+            ? [sismoBackend("ec-1", "Atacames, Ecuador", 0.87, -79.85)]
+            : [
+                sismoBackend("ec-1", "Atacames, Ecuador", 0.87, -79.85),
+                sismoBackend("us-1", "Texas", 31.0, -99.0)
+            ];
+        return respuestaJson({ sismos });
+    }, async () => {
+        const inicial = await obtenerSismos({ ambito: "ecuador" });
+        const cambiado = await obtenerSismos({ ambito: "mundo" });
+
+        assert.deepEqual(inicial.sismos.map(s => s.id), ["ec-1"]);
+        assert.deepEqual(cambiado.sismos.map(s => s.id), ["ec-1", "us-1"]);
+        assert.equal(inicial.fuente, cambiado.fuente);
+    });
+
+    assert.match(llamadas[0], /\/api\/sismos\?ambito=ecuador/);
+    assert.match(llamadas[1], /\/api\/sismos\?ambito=mundo/);
 });

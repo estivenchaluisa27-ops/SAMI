@@ -7,9 +7,7 @@ import { dirname, join } from "node:path";
 import {
     contarPorClase,
     esAmbito,
-    esSismoDeEcuador,
     etiquetaAmbito,
-    filtrarPorAmbito,
     guardarAmbito,
     leerAmbito
 } from "../assets/js/ambito.js";
@@ -79,34 +77,6 @@ test("esAmbito solo acepta ecuador y mundo", () => {
     assert.equal(etiquetaAmbito("ecuador"), "Ecuador");
 });
 
-test("la heurística de Ecuador cubre texto, Galápagos y la caja continental", () => {
-    assert.equal(esSismoDeEcuador({ lugar: "20 km de Muisne, Ecuador", lat: 0, lng: -80 }), true);
-    assert.equal(esSismoDeEcuador({ lugar: "Islas Galápagos", lat: 0, lng: -90.5 }), true);
-    assert.equal(esSismoDeEcuador({ lugar: "Cerca de la costa", lat: -2.1, lng: -80.9 }), true);
-
-    // La coordenada cae en la caja, pero el lugar explícito es de un vecino.
-    assert.equal(esSismoDeEcuador({ lugar: "Frontera, Colombia", lat: 0.5, lng: -78.5 }), false);
-    assert.equal(esSismoDeEcuador({ lugar: "Piura, Perú", lat: -4.5, lng: -80 }), false);
-    // Fuera de las cajas y sin texto de Ecuador.
-    assert.equal(esSismoDeEcuador({ lugar: "Océano Pacífico", lat: 20, lng: -140 }), false);
-    assert.equal(esSismoDeEcuador(null), false);
-});
-
-test("filtrarPorAmbito devuelve copia y respeta Ecuador por defecto", () => {
-    const sismos = [
-        { lugar: "Muisne, Ecuador", lat: 0.5, lng: -80 },
-        { lugar: "Tokio, Japón", lat: 35.6, lng: 139.7 }
-    ];
-
-    const ecuador = filtrarPorAmbito(sismos, "ecuador");
-    const mundo = filtrarPorAmbito(sismos, "mundo");
-
-    assert.deepEqual(ecuador.map(s => s.lugar), ["Muisne, Ecuador"]);
-    assert.equal(mundo.length, 2);
-    assert.notEqual(mundo, sismos);
-    assert.deepEqual(filtrarPorAmbito(null, "mundo"), []);
-});
-
 test("contarPorClase siempre devuelve las tres clases", () => {
     assert.deepEqual(contarPorClase([
         { clase: "rojo" }, { clase: "rojo" }, { clase: "verde" }, { clase: "otro" }
@@ -120,9 +90,18 @@ test("el estado vacío de Ecuador es exactamente el texto de producto", () => {
         TEXTO_SIN_SISMOS_ECUADOR,
         "USGS no registra sismos en Ecuador en la última semana. El IGEPN puede tener más información."
     );
+    assert.match(leer("noticias.html"), /USGS no registra sismos en Ecuador en la última semana\. El IGEPN puede tener más información\./);
 });
 
-test("mapa y noticias ofrecen selector Ecuador/Mundo con Ecuador inicial", () => {
+test("el frontend no decide Ecuador: no hay filtro geográfico ni cajas locales", () => {
+    const fuentes = ["assets/js/ambito.js", "assets/js/sismos-source.js", "assets/js/config.js", "assets/js/mapa.js"];
+    for (const archivo of fuentes) {
+        const codigo = leer(archivo);
+        assert.doesNotMatch(codigo, /esSismoDeEcuador|filtrarPorAmbito|CAJA_ECUADOR|CAJA_GALAPAGOS|enCaja/, archivo);
+    }
+});
+
+test("mapa y noticias ofrecen selector Ecuador/Mundo y comparten sismos-source", () => {
     for (const archivo of ["mapa-backend.html", "noticias.html"]) {
         const html = leer(archivo);
         assert.match(html, /id="selector-ambito"/, archivo + " debe tener selector de ámbito");
@@ -130,7 +109,11 @@ test("mapa y noticias ofrecen selector Ecuador/Mundo con Ecuador inicial", () =>
         assert.match(html, /data-ambito="mundo"[^>]*aria-pressed="false"/, archivo);
     }
 
+    const main = leer("assets/js/main.js");
     const noticias = leer("noticias.html");
-    assert.match(noticias, /USGS no registra sismos en Ecuador en la última semana\. El IGEPN puede tener más información\./);
-    assert.match(noticias, /mapa-backend\.html#orion/);
+    assert.match(main, /from "\.\/sismos-source\.js"/);
+    assert.match(main, /obtenerSismos\(\{ ambito: ambitoConsulta \}\)/);
+    assert.match(noticias, /from "\.\/assets\/js\/sismos-source\.js"/);
+    assert.match(noticias, /obtenerSismos\(\{ ambito: ambitoConsulta \}\)/);
+    assert.match(leer("noticias.html"), /mapa-backend\.html#orion/);
 });

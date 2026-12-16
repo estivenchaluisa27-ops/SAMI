@@ -6,7 +6,7 @@ import {
     OPACIDAD_RECIENTE, OPACIDAD_DIA, OPACIDAD_PASADO,
     OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
     OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO,
-    COLOR_MMI, CAJA_ECUADOR
+    COLOR_MMI, ENCUADRE_ECUADOR
 } from "./config.js";
 import { fijarManual } from "./usuario.js";
 
@@ -272,14 +272,14 @@ export function iniciar(contenedorId, hooks) {
     function detenerGiro() { girando = false; }
     function fuenteLista(id) { return mapa.getSource ? mapa.getSource(id) : null; }
 
-    // (Ámbito) Lleva la cámara a Ecuador o a la vista global. La caja de
-    // Ecuador es la misma que usa el filtro del dominio.
+    // (Ámbito) Lleva la cámara a Ecuador o a la vista global. Los límites son
+    // solo de encuadre: la pertenencia al Ecuador la decide el backend.
     function encuadrarAmbito(ambito) {
         detenerGiro();
         if (ambito === "ecuador") {
             mapa.fitBounds(
-                [[CAJA_ECUADOR.oeste, CAJA_ECUADOR.sur],
-                 [CAJA_ECUADOR.este, CAJA_ECUADOR.norte]],
+                [[ENCUADRE_ECUADOR.oeste, ENCUADRE_ECUADOR.sur],
+                 [ENCUADRE_ECUADOR.este, ENCUADRE_ECUADOR.norte]],
                 { padding: 40, maxZoom: 7, duration: 1200 }
             );
         } else {
