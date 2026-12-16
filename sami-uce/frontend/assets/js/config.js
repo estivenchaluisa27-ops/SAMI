@@ -6,6 +6,7 @@ export const URL_USGS = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summa
 export const URL_API = "http://localhost:8081/api/sismos";
 export const URL_API_FAMILIA = "http://localhost:8083";
 export const URL_API_ALERTAS = "http://localhost:8084";
+export const URL_API_ORION = "http://127.0.0.1:8085";
 export const REFRESCO_MS = 60 * 1000;
 export const UNA_HORA = 60 * 60 * 1000;
 export const UN_DIA = 24 * UNA_HORA;
@@ -15,6 +16,24 @@ export const VELOCIDAD_GIRO = 3;
 export const ZOOM_PARAR_GIRO = 4;
 
 export const COLOR = { rojo: "#ff4136", naranja: "#ff9f1c", verde: "#2ecc71" };
+
+// ============================================================
+// ÁMBITO GEOGRÁFICO (Ecuador / Mundo)
+// ============================================================
+// Ecuador es el ámbito por defecto del producto; el backend conserva
+// "mundo" como valor por defecto para no romper integraciones antiguas.
+export const AMBITO_POR_DEFECTO = "ecuador";
+export const CLAVE_AMBITO = "sami.ambito";
+
+// Caja del Ecuador continental: [oeste, sur, este, norte].
+export const CAJA_ECUADOR = { oeste: -81.2, sur: -5.1, este: -75.1, norte: 1.5 };
+// Caja de Galápagos: los sismos del archipiélago también son de Ecuador.
+export const CAJA_GALAPAGOS = { oeste: -92.5, sur: -1.6, este: -89.0, norte: 0.8 };
+
+export const TEXTO_SIN_SISMOS_ECUADOR =
+    "USGS no registra sismos en Ecuador en la última semana. El IGEPN puede tener más información.";
+export const TEXTO_SIN_SISMOS_MUNDO =
+    "USGS no registra sismos en la última semana.";
 
 // Opacidad por ANTIGÜEDAD (M3: la dimensión cronológica se expresa con transparencia)
 export const OPACIDAD_RECIENTE = 1.0; // ≤ 1 hora → color pleno

@@ -372,6 +372,290 @@
             font-variant-numeric: tabular-nums;
         }
 
+        /* --- ÁMBITO GEOGRÁFICO: Ecuador / Mundo --- */
+        #selector-ambito {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            margin-top: 14px;
+            padding: 3px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--borde);
+            border-radius: 10px;
+        }
+
+        #selector-ambito button {
+            padding: 7px 6px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--texto-suave);
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #selector-ambito button[aria-pressed="true"] {
+            background: rgba(11, 107, 255, 0.25);
+            color: #9dc2ff;
+        }
+
+        #selector-ambito button:focus-visible {
+            outline: 2px solid var(--texto);
+        }
+
+        .nota-ambito {
+            margin-top: 6px;
+            font-size: 0.68rem;
+            color: var(--texto-suave);
+            line-height: 1.35;
+        }
+
+        /* --- ORION: botón flotante y panel de chat --- */
+        #btn-orion {
+            position: fixed;
+            left: max(16px, env(safe-area-inset-left));
+            bottom: max(28px, env(safe-area-inset-bottom));
+            z-index: 12;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 9px 15px;
+            border: 1px solid rgba(45, 212, 191, 0.45);
+            border-radius: 999px;
+            background: rgba(8, 30, 32, 0.92);
+            color: #5eead4;
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+        }
+
+        #btn-orion:hover {
+            background: rgba(13, 48, 51, 0.96);
+        }
+
+        #btn-orion:focus-visible {
+            outline: 2px solid var(--texto);
+        }
+
+        .orion {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            bottom: 16px;
+            z-index: 18;
+            width: min(400px, calc(100vw - 32px));
+            display: flex;
+            flex-direction: column;
+            background: rgba(6, 13, 27, 0.97);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--borde);
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+        }
+
+        .orion[hidden] {
+            display: none;
+        }
+
+        .orion-cabecera {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 16px 10px;
+            border-bottom: 1px solid var(--borde);
+        }
+
+        .orion-cabecera h2 {
+            font-size: 1.05rem;
+            letter-spacing: 0.06em;
+        }
+
+        .orion-modo {
+            margin-top: 3px;
+            font-size: 0.7rem;
+            color: #5eead4;
+        }
+
+        .orion-cerrar {
+            width: 34px;
+            height: 34px;
+            border: 0;
+            border-radius: 8px;
+            background: transparent;
+            color: var(--texto-suave);
+            font-size: 1.4rem;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        .orion-cerrar:hover {
+            color: var(--texto);
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .orion-ayuda {
+            padding: 8px 16px;
+            font-size: 0.68rem;
+            line-height: 1.4;
+            color: var(--texto-suave);
+            border-bottom: 1px solid var(--borde);
+        }
+
+        .orion-mensajes {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .orion-burbuja {
+            max-width: 88%;
+            padding: 9px 12px;
+            border-radius: 12px;
+            font-size: 0.82rem;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .orion-burbuja--usuario {
+            align-self: flex-end;
+            background: rgba(11, 107, 255, 0.28);
+            border: 1px solid rgba(11, 107, 255, 0.45);
+        }
+
+        .orion-burbuja--asistente {
+            align-self: flex-start;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--borde);
+        }
+
+        .orion-fuentes {
+            align-self: flex-start;
+            margin-top: -3px;
+            font-size: 0.64rem;
+            color: var(--texto-suave);
+            line-height: 1.35;
+        }
+
+        .orion-escribiendo {
+            padding: 0 16px 6px;
+            font-size: 0.7rem;
+            color: var(--texto-suave);
+            font-style: italic;
+        }
+
+        .orion-sugerencias {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 6px 14px;
+        }
+
+        .orion-sugerencias button {
+            padding: 5px 9px;
+            border: 1px solid var(--borde);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--texto-suave);
+            font-family: inherit;
+            font-size: 0.68rem;
+            cursor: pointer;
+        }
+
+        .orion-sugerencias button:hover {
+            color: var(--texto);
+            border-color: rgba(140, 170, 220, 0.45);
+        }
+
+        .orion-error {
+            margin: 4px 14px;
+            padding: 8px 10px;
+            border: 1px solid rgba(255, 65, 54, 0.4);
+            border-radius: 8px;
+            background: rgba(255, 65, 54, 0.12);
+            color: #ffb3ae;
+            font-size: 0.74rem;
+            line-height: 1.4;
+        }
+
+        .orion-error button {
+            margin-top: 6px;
+            padding: 4px 10px;
+            border: 1px solid rgba(255, 65, 54, 0.45);
+            border-radius: 6px;
+            background: transparent;
+            color: #ffb3ae;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .orion-form {
+            display: flex;
+            gap: 8px;
+            padding: 10px 14px;
+            border-top: 1px solid var(--borde);
+        }
+
+        .orion-form input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 11px;
+            border: 1px solid var(--borde);
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--texto);
+            font-family: inherit;
+            font-size: 0.82rem;
+        }
+
+        .orion-form input:focus-visible {
+            outline: 2px solid #5eead4;
+        }
+
+        .orion-form button {
+            padding: 9px 14px;
+            border: 1px solid rgba(45, 212, 191, 0.45);
+            border-radius: 9px;
+            background: rgba(45, 212, 191, 0.14);
+            color: #5eead4;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .orion-form button:disabled {
+            opacity: 0.55;
+            cursor: wait;
+        }
+
+        .orion-pie {
+            padding: 0 14px 10px;
+            font-size: 0.62rem;
+            line-height: 1.35;
+            color: var(--texto-suave);
+        }
+
+        .vr-solo {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+
         #error-js {
             position: fixed;
             top: 12px;
@@ -819,6 +1103,37 @@
             #tarjeta-magnitud .fila {
                 font-size: 0.7rem;
             }
+
+            /* ORION en móvil: hoja inferior, no panel lateral. */
+            #btn-orion {
+                left: max(8px, env(safe-area-inset-left));
+                bottom: max(24px, env(safe-area-inset-bottom));
+                padding: 8px 13px;
+                font-size: 0.78rem;
+            }
+
+            .orion {
+                top: auto;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                width: 100%;
+                max-height: 82vh;
+                border-radius: 18px 18px 0 0;
+                border-bottom: 0;
+            }
+
+            .orion-cabecera {
+                padding: 10px 14px 8px;
+            }
+
+            .orion-mensajes {
+                padding: 10px 12px;
+            }
+
+            .orion-pie {
+                padding-bottom: max(10px, env(safe-area-inset-bottom));
+            }
         }
     </style>
 </head>
@@ -858,6 +1173,12 @@
             <h1>SAMI</h1>
             <div id="panel-detalle">
                 <p class="subtitulo">Sistema de Alerta y Monitoreo Inteligente</p>
+
+                <div id="selector-ambito" role="group" aria-label="Ámbito geográfico de los sismos">
+                    <button type="button" data-ambito="ecuador" aria-pressed="true">Ecuador</button>
+                    <button type="button" data-ambito="mundo" aria-pressed="false">Mundo</button>
+                </div>
+                <p class="nota-ambito">Ecuador es el ámbito inicial. El mapa y los contadores siguen esta selección; se recuerda en este navegador.</p>
 
                 <p id="estado">Iniciando motor 3D...</p>
                 <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
@@ -952,9 +1273,41 @@
     <div id="credito">Imágenes y fronteras © Esri, Maxar, Earthstar Geographics · Sismos: USGS</div>
     <div id="error-js"></div>
 
+    <button id="btn-orion" type="button" aria-expanded="false" aria-controls="orion"
+        aria-label="Abrir el asistente ORION">
+        <span aria-hidden="true">✦</span> ORION
+    </button>
+
+    <aside id="orion" hidden aria-label="Asistente ORION">
+        <header class="orion-cabecera">
+            <div>
+                <h2>ORION</h2>
+                <p class="orion-modo" id="orion-modo">Datos en vivo</p>
+            </div>
+            <button type="button" id="orion-cerrar" class="orion-cerrar" aria-label="Cerrar ORION">&times;</button>
+        </header>
+        <p class="orion-ayuda" id="orion-ayuda">No escribas datos personales ni tu ubicación. ORION explica, no predice ni reemplaza un aviso oficial.</p>
+        <div id="orion-mensajes" class="orion-mensajes" aria-live="polite"></div>
+        <div id="orion-escribiendo" class="orion-escribiendo" hidden>ORION está escribiendo…</div>
+        <div id="orion-sugerencias" class="orion-sugerencias" aria-label="Preguntas sugeridas">
+            <button type="button" data-sugerencia="Último sismo en Ecuador">Último sismo en Ecuador</button>
+            <button type="button" data-sugerencia="Tres últimos sismos en Ecuador">Tres últimos sismos en Ecuador</button>
+            <button type="button" data-sugerencia="Sismo más fuerte de hoy en el mundo">Sismo más fuerte de hoy en el mundo</button>
+        </div>
+        <p id="orion-error" class="orion-error" role="alert" hidden></p>
+        <form id="orion-form" class="orion-form">
+            <label class="vr-solo" for="orion-entrada">Escribe tu pregunta</label>
+            <input id="orion-entrada" type="text" maxlength="500" autocomplete="off"
+                placeholder="Pregunta sobre los sismos…" aria-describedby="orion-ayuda">
+            <button id="orion-enviar" type="submit">Enviar</button>
+        </form>
+        <p class="orion-pie">Datos preliminares de USGS. SAMI no emite avisos oficiales: la autoridad en Ecuador es el IGEPN. En emergencias llama al 911.</p>
+    </aside>
+
     <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
 
-    <script type="module" src="assets/js/main.js"></script>
+    <!-- v=2: evita reutilizar un main.js cacheado como text/plain por el servidor Python anterior. -->
+    <script type="module" src="assets/js/main.js?v=2"></script>
 </body>
 
 </html>

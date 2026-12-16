@@ -6,7 +6,7 @@ import {
     OPACIDAD_RECIENTE, OPACIDAD_DIA, OPACIDAD_PASADO,
     OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
     OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO,
-    COLOR_MMI
+    COLOR_MMI, CAJA_ECUADOR
 } from "./config.js";
 import { fijarManual } from "./usuario.js";
 
@@ -272,6 +272,25 @@ export function iniciar(contenedorId, hooks) {
     function detenerGiro() { girando = false; }
     function fuenteLista(id) { return mapa.getSource ? mapa.getSource(id) : null; }
 
+    // (Ámbito) Lleva la cámara a Ecuador o a la vista global. La caja de
+    // Ecuador es la misma que usa el filtro del dominio.
+    function encuadrarAmbito(ambito) {
+        detenerGiro();
+        if (ambito === "ecuador") {
+            mapa.fitBounds(
+                [[CAJA_ECUADOR.oeste, CAJA_ECUADOR.sur],
+                 [CAJA_ECUADOR.este, CAJA_ECUADOR.norte]],
+                { padding: 40, maxZoom: 7, duration: 1200 }
+            );
+        } else {
+            mapa.easeTo({
+                center: [-78.5, -1.5],
+                zoom: esMovil() ? 1.1 : 1.4,
+                duration: 1200
+            });
+        }
+    }
+
     function masCercano(fs, punto) {
         let mejor = fs[0], mejorDist = Infinity;
         for (const f of fs) {
@@ -377,5 +396,5 @@ export function iniciar(contenedorId, hooks) {
         hooks.cargarSismos(mapa);
     });
 
-    return { mapa, cerrarTarjeta, setOndas, setAlcance, setUsuario, setUsuarioAlerta, activarModoFijarClic };
+    return { mapa, cerrarTarjeta, setOndas, setAlcance, setUsuario, setUsuarioAlerta, activarModoFijarClic, encuadrarAmbito };
 }
