@@ -415,7 +415,7 @@ Premium y urgente (no genérico), pero **calmado en emergencia**: la info primer
 | `--naranja` | `#ff9f1c` | Sismos: magnitud 4,0–5,9 / atención (9,7:1 ✔) |
 | `--verde` | `#2ecc71` | Sismos: magnitud <4,0 / ok (9,4:1 ✔) |
 | Cielo globo | `#0b1e3a` / `#2a5a9c` | `sky-color` / `horizon-color` de MapLibre |
-| Fondo globo | `#02060f` + `assets/fondo-universo.svg` | CSS estático de `#globo`; la capa `fondo` de MapLibre queda transparente |
+| Fondo globo | `#02060f` + `assets/fondo-universo.jpg` (ESO/S. Brunier, CC BY 4.0) | CSS estático de `#globo` con viñeta; la capa `fondo` de MapLibre queda transparente |
 
 Semántica visual (D4): **color semántico = magnitud** (convención de semáforo familiar, umbral SAMI rojo ≥6,0) · **tamaño del punto = magnitud** · **tamaño de la onda = alcance (km)** · **antigüedad = opacidad** del punto y del halo (≤1 h 1,0 · ≤24 h 0,55 · resto 0,25). Las zonas MMI de alcance usan una escala propia de intensidad, no la paleta del marcador; aunque VII y V comparten hex, pertenecen a otra capa y no cambian la clase del sismo. Nunca depender solo del color: el tamaño del punto y de la onda aportan redundancia.
 
