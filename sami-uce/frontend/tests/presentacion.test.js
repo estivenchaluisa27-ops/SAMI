@@ -61,16 +61,19 @@ test("RN-19: el mapa exige una sesión vigente antes de arrancar", () => {
 
 test("el mapa pinta un fondo de universo estático bajo el globo, sin animaciones", () => {
     const html = leer("mapa-backend.html");
-    assert.match(html, /url\("assets\/fondo-universo\.svg"\)/);
+    assert.match(html, /url\("assets\/fondo-universo\.jpg"\)/);
+    assert.match(html, /ESO\/S\. Brunier/);
 
     const inicio = html.indexOf("#globo {");
     const bloqueGlobo = html.slice(inicio, html.indexOf("}", inicio));
     assert.match(bloqueGlobo, /background-image/);
     assert.doesNotMatch(bloqueGlobo, /animation|transition|filter/);
 
-    const svg = leer("assets/fondo-universo.svg");
-    assert.match(svg, /<svg[^>]*viewBox="0 0 1600 1000"/);
-    assert.doesNotMatch(svg, /<animate|<script|\sonload=/i);
+    const fondo = readFileSync(join(raiz, "assets/fondo-universo.jpg"));
+    assert.equal(fondo[0], 0xff);
+    assert.equal(fondo[1], 0xd8);
+    assert.equal(fondo[2], 0xff);
+    assert.ok(fondo.length > 100 * 1024, "la fotografía del cielo debe tener resolución suficiente");
 
     const mapa = leer("assets/js/mapa.js");
     assert.match(mapa, /id: "fondo", type: "background", paint: \{ "background-color": "rgba\(0, 0, 0, 0\)" \}/);

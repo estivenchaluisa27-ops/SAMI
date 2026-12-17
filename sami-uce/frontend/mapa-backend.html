@@ -52,12 +52,14 @@
             position: fixed;
             inset: 0;
             z-index: var(--z-mapa);
-            /* Fondo estático de universo: se pinta una sola vez y no cuesta
-               nada al hacer zoom; el canvas del mapa es transparente encima. */
+            /* Fondo estático de universo: fotografía real de la Vía Láctea
+               (ESO/S. Brunier, CC BY 4.0, https://www.eso.org/public/images/eso0932a/)
+               optimizada a 2560x1280. Se pinta una sola vez y no cuesta nada
+               al hacer zoom; el canvas del mapa es transparente encima. */
             background-color: #02060f;
             background-image:
-                url("assets/fondo-universo.svg"),
-                radial-gradient(ellipse at 50% 46%, #0a162c 0%, #050b18 55%, #02040a 100%);
+                radial-gradient(ellipse at 50% 46%, rgba(2, 6, 15, 0) 38%, rgba(2, 6, 15, 0.32) 72%, rgba(2, 4, 10, 0.72) 100%),
+                url("assets/fondo-universo.jpg");
             background-position: center;
             background-size: cover;
             background-repeat: no-repeat;
@@ -841,7 +843,7 @@
 
     <div id="aviso">Datos preliminares de USGS. Información oficial en Ecuador: IGEPN.</div>
     <div id="toast"></div>
-    <div id="credito">Imágenes y fronteras © Esri, Maxar, Earthstar Geographics · Sismos: USGS</div>
+    <div id="credito">Fondo estelar: ESO/S. Brunier (CC BY 4.0) · Imágenes y fronteras © Esri, Maxar, Earthstar Geographics · Sismos: USGS</div>
     <div id="error-js"></div>
 
     <nav id="barra-inferior" class="barra-inferior" aria-label="Navegación principal de SAMI">
