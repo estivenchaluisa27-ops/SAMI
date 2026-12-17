@@ -52,6 +52,15 @@
             position: fixed;
             inset: 0;
             z-index: var(--z-mapa);
+            /* Fondo estático de universo: se pinta una sola vez y no cuesta
+               nada al hacer zoom; el canvas del mapa es transparente encima. */
+            background-color: #02060f;
+            background-image:
+                url("assets/fondo-universo.svg"),
+                radial-gradient(ellipse at 50% 46%, #0a162c 0%, #050b18 55%, #02040a 100%);
+            background-position: center;
+            background-size: cover;
+            background-repeat: no-repeat;
         }
 
         .maplibregl-canvas {

@@ -59,6 +59,23 @@ test("RN-19: el mapa exige una sesión vigente antes de arrancar", () => {
     assert.match(main, /limpiarSesion\(/);
 });
 
+test("el mapa pinta un fondo de universo estático bajo el globo, sin animaciones", () => {
+    const html = leer("mapa-backend.html");
+    assert.match(html, /url\("assets\/fondo-universo\.svg"\)/);
+
+    const inicio = html.indexOf("#globo {");
+    const bloqueGlobo = html.slice(inicio, html.indexOf("}", inicio));
+    assert.match(bloqueGlobo, /background-image/);
+    assert.doesNotMatch(bloqueGlobo, /animation|transition|filter/);
+
+    const svg = leer("assets/fondo-universo.svg");
+    assert.match(svg, /<svg[^>]*viewBox="0 0 1600 1000"/);
+    assert.doesNotMatch(svg, /<animate|<script|\sonload=/i);
+
+    const mapa = leer("assets/js/mapa.js");
+    assert.match(mapa, /id: "fondo", type: "background", paint: \{ "background-color": "rgba\(0, 0, 0, 0\)" \}/);
+});
+
 test("el panel administrativo solo se enlaza para ADMINISTRADOR", () => {
     const mapa = leer("mapa-backend.html");
     assert.match(mapa, /id="btn-admin"[^>]*href="admin\.html"/);

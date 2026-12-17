@@ -78,7 +78,9 @@ const ESTILO = {
         alcance: { type: "geojson", data: vacioFC() }
     },
     layers: [
-        { id: "fondo", type: "background", paint: { "background-color": "#02060f" } },
+        // El fondo de universo es estático (CSS bajo el canvas); esta capa
+        // queda transparente para dejar verlo sin repintar nada al hacer zoom.
+        { id: "fondo", type: "background", paint: { "background-color": "rgba(0, 0, 0, 0)" } },
         { id: "sat", type: "raster", source: "sat", paint: { "raster-fade-duration": 150 } },
         { id: "ref", type: "raster", source: "ref", paint: { "raster-fade-duration": 150, "raster-opacity": 0.95 } },
         {
