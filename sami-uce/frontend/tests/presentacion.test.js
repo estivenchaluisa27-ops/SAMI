@@ -5,12 +5,13 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { obtenerSismos } from "../assets/js/sismos-source.js";
+import { rolDelToken } from "../assets/js/session.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = archivo => readFileSync(join(raiz, archivo), "utf8");
 
 test("RN-11: las vistas muestran el aviso preliminar y la referencia al IGEPN", () => {
-    for (const archivo of ["mapa-backend.html", "mapa-movil.html", "noticias.html"]) {
+    for (const archivo of ["mapa-backend.html", "mapa-movil.html", "noticias.html", "orion.html"]) {
         const html = leer(archivo);
         assert.match(html, /preliminar/i, archivo + " debe indicar que el dato es preliminar");
         assert.match(html, /IGEPN/, archivo + " debe citar al IGEPN");
@@ -55,5 +56,60 @@ test("RN-19: el mapa exige una sesión vigente antes de arrancar", () => {
     const main = leer("assets/js/main.js");
 
     assert.match(main, /tokenVigente\(tokenSesion\)/);
-    assert.match(main, /limpiarSesion\(\)/);
+    assert.match(main, /limpiarSesion\(/);
+});
+
+test("el mapa pinta un fondo de universo estático bajo el globo, sin animaciones", () => {
+    const html = leer("mapa-backend.html");
+    assert.match(html, /url\("assets\/fondo-universo\.svg"\)/);
+
+    const inicio = html.indexOf("#globo {");
+    const bloqueGlobo = html.slice(inicio, html.indexOf("}", inicio));
+    assert.match(bloqueGlobo, /background-image/);
+    assert.doesNotMatch(bloqueGlobo, /animation|transition|filter/);
+
+    const svg = leer("assets/fondo-universo.svg");
+    assert.match(svg, /<svg[^>]*viewBox="0 0 1600 1000"/);
+    assert.doesNotMatch(svg, /<animate|<script|\sonload=/i);
+
+    const mapa = leer("assets/js/mapa.js");
+    assert.match(mapa, /id: "fondo", type: "background", paint: \{ "background-color": "rgba\(0, 0, 0, 0\)" \}/);
+});
+
+test("el panel administrativo solo se enlaza para ADMINISTRADOR", () => {
+    const mapa = leer("mapa-backend.html");
+    assert.match(mapa, /id="btn-admin"[^>]*href="admin\.html"/);
+
+    const navbarCss = leer("assets/css/navbar.css");
+    assert.match(navbarCss, /#btn-admin\.visible/);
+
+    const navbar = leer("assets/js/navbar.js");
+    assert.match(navbar, /rol === "ADMINISTRADOR"/);
+    assert.match(navbar, /puedeVerAdmin/);
+    assert.match(navbar, /btn-admin/);
+
+    const main = leer("assets/js/main.js");
+    assert.match(main, /iniciarNavbar\(\{ pagina: "mapa" \}\)/);
+
+    const admin = leer("admin.html");
+    assert.match(admin, /exigirAdmin/);
+    assert.match(admin, /Volver al mapa 3D/);
+    assert.match(admin, /href="mapa-backend\.html"/);
+    assert.match(admin, /URL_API_FAMILIA/);
+    assert.match(admin, /URL_API_ALERTAS/);
+});
+
+test("el guard del panel exige sesión vigente y rol ADMINISTRADOR", () => {
+    const guard = leer("assets/js/guard.js");
+    assert.match(guard, /tokenVigente/);
+    assert.match(guard, /rolDelToken\(token\) !== "ADMINISTRADOR"/);
+    assert.match(guard, /mapa-backend\.html/);
+});
+
+test("el rol del panel se lee del claim firmado del JWT", () => {
+    const payload = Buffer.from(
+        JSON.stringify({ rol: "ADMINISTRADOR", exp: 9999999999 })
+    ).toString("base64url");
+    assert.equal(rolDelToken("x." + payload + ".y"), "ADMINISTRADOR");
+    assert.equal(rolDelToken("no-es-jwt"), null);
 });

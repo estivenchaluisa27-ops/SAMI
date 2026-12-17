@@ -27,12 +27,12 @@
             font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
         }
 
-        body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+        body { padding-bottom: calc(var(--barra-elevacion) + 24px); }
 
         header.app {
             position: sticky;
             top: 0;
-            z-index: 5;
+            z-index: var(--z-controles);
             padding: calc(14px + env(safe-area-inset-top)) 16px 12px;
             background: linear-gradient(180deg, #050a14 70%, rgba(5, 10, 20, 0));
             border-bottom: 1px solid var(--borde);
@@ -41,6 +41,48 @@
         header.app h1 { font-size: 1.15rem; letter-spacing: 0.02em; }
         header.app p { color: var(--texto-suave); font-size: 0.76rem; margin-top: 3px; }
         header.app .saludo { color: var(--azul); font-size: 0.74rem; margin-top: 6px; }
+
+        #selector-ambito {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            margin-top: 10px;
+            padding: 3px;
+            width: min(280px, 100%);
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--borde);
+            border-radius: 10px;
+        }
+
+        #selector-ambito button {
+            padding: 7px 6px;
+            border: 0;
+            border-radius: 7px;
+            background: transparent;
+            color: var(--texto-suave);
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        #selector-ambito button[aria-pressed="true"] {
+            background: rgba(11, 107, 255, 0.25);
+            color: #9dc2ff;
+        }
+
+        #selector-ambito button:focus-visible { outline: 2px solid var(--texto); }
+
+        #vacio {
+            padding: 22px 16px;
+            border: 1px dashed var(--borde);
+            border-radius: 12px;
+            background: var(--panel);
+            color: var(--texto-suave);
+            font-size: 0.88rem;
+            line-height: 1.5;
+            text-align: center;
+        }
 
         main { max-width: 720px; margin: 0 auto; padding: 16px 14px 8px; }
 
@@ -139,46 +181,20 @@
 
         #fin { display: none; text-align: center; color: var(--texto-suave); font-size: 0.78rem; padding: 18px 0; }
         #sentinela { height: 1px; }
-
-        nav.inferior {
-            position: fixed;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            z-index: 10;
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
-            background: var(--panel);
-            backdrop-filter: blur(10px);
-            border-top: 1px solid var(--borde);
-        }
-
-        nav.inferior a, nav.inferior button {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 3px;
-            padding: 6px 2px;
-            color: var(--texto-suave);
-            text-decoration: none;
-            font: inherit;
-            font-size: 0.68rem;
-            background: none;
-            border: 0;
-            cursor: pointer;
-        }
-
-        nav.inferior .icono { font-size: 1.05rem; line-height: 1; }
-        nav.inferior [aria-current="page"] { color: var(--azul); font-weight: 700; }
-        nav.inferior button:disabled { opacity: 0.4; cursor: not-allowed; }
+        #vacio:not([hidden]) { display: block; }
+        body > main > #vacio { margin-bottom: 8px; }
     </style>
+    <link rel="stylesheet" href="assets/css/navbar.css">
 </head>
 
 <body>
     <header class="app">
         <h1>Noticias</h1>
         <p>Registros sísmicos de la última semana · plantilla fija, sin IA</p>
+        <div id="selector-ambito" role="group" aria-label="Ámbito geográfico de las noticias">
+            <button type="button" data-ambito="ecuador" aria-pressed="false">Ecuador</button>
+            <button type="button" data-ambito="mundo" aria-pressed="true">Mundo</button>
+        </div>
         <p class="saludo" id="saludo">Cargando sesión…</p>
     </header>
 
@@ -188,27 +204,79 @@
             <span id="error-texto">No se pudo cargar el feed.</span>
             <button type="button" id="reintentar">Reintentar</button>
         </div>
+        <p id="vacio" hidden>USGS no registra sismos en Ecuador en la última semana. El IGEPN puede tener más información.</p>
         <div id="feed" aria-live="polite"></div>
         <div id="sentinela" aria-hidden="true"></div>
         <p id="fin">Fin del feed · datos de USGS, referencia oficial IGEPN</p>
     </main>
 
-    <nav class="inferior" aria-label="Secciones de SAMI">
-        <a href="mapa-backend.html"><span class="icono" aria-hidden="true">◎</span>Mapa</a>
-        <button type="button" disabled aria-disabled="true" title="Sección pendiente en este prototipo"><span class="icono" aria-hidden="true">✦</span>Orión</button>
-        <button type="button" disabled aria-disabled="true" title="Sección pendiente en este prototipo"><span class="icono" aria-hidden="true">✚</span>Emergencias</button>
-        <a href="noticias.html" aria-current="page"><span class="icono" aria-hidden="true">▤</span>Noticias</a>
+    <aside id="hoja-mas-fondo" class="hoja-mas-fondo" hidden></aside>
+
+    <aside id="hoja-mas" class="hoja-mas" hidden aria-label="Más opciones de SAMI">
+        <header class="hoja-mas__cabecera">
+            <h2>Más</h2>
+            <button type="button" id="btn-cerrar-mas" class="hoja-mas__cerrar" aria-label="Cerrar Más">&times;</button>
+        </header>
+        <div class="hoja-mas__contenido">
+            <section id="user-info" class="hoja-mas__seccion" hidden>
+                <p class="hoja-mas__saludo">Hola, <span id="user-nombre">-</span> · <span id="user-rol">-</span></p>
+                <a id="btn-admin" href="admin.html">Panel administrativo</a>
+                <button id="btn-cerrar-sesion" type="button">Cerrar sesión</button>
+            </section>
+            <section class="hoja-mas__seccion">
+                <h3>Mapa</h3>
+                <p class="hoja-mas__nota">La ubicación, el simulador y las herramientas demo están en el mapa.</p>
+                <a class="hoja-mas__boton" href="mapa-backend.html">Abrir mapa</a>
+            </section>
+        </div>
+    </aside>
+
+    <nav id="barra-inferior" class="barra-inferior" aria-label="Navegación principal de SAMI">
+        <a class="barra-inferior__item" data-pestana="mapa" href="mapa-backend.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg>
+            Mapa
+        </a>
+        <a class="barra-inferior__item" data-pestana="orion" href="orion.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8L12 3z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>
+            Orión
+        </a>
+        <button class="barra-inferior__item" data-pestana="emergencias" type="button" disabled aria-disabled="true" title="Próximamente">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/></svg>
+            Emergencias
+            <span class="barra-inferior__pronto">Próximamente</span>
+        </button>
+        <a class="barra-inferior__item" data-pestana="noticias" href="noticias.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+            Noticias
+        </a>
+        <button class="barra-inferior__item" data-pestana="mas" id="btn-mas" type="button" aria-expanded="false" aria-controls="hoja-mas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+            Más
+        </button>
     </nav>
 
     <script type="module">
         import { obtenerSismos } from "./assets/js/sismos-source.js";
-        import { limpiarSesion, tokenVigente } from "./assets/js/session.js";
+        import { MENSAJE_SESION_EXPIRADA, limpiarSesion, tokenVigente } from "./assets/js/session.js";
         import { clasePorMagnitud } from "./assets/js/semaphore.js";
+        import { TEXTO_SIN_SISMOS_ECUADOR, TEXTO_SIN_SISMOS_MUNDO } from "./assets/js/config.js";
+        import { guardarAmbito, leerAmbito } from "./assets/js/ambito.js";
+        import { iniciarNavbar } from "./assets/js/navbar.js";
+
+        iniciarNavbar({ pagina: "noticias" });
+
+        let ambitoActual = leerAmbito();
+
+        function pintarSelectorAmbito() {
+            for (const boton of document.querySelectorAll("#selector-ambito [data-ambito]")) {
+                boton.setAttribute("aria-pressed", String(boton.dataset.ambito === ambitoActual));
+            }
+        }
 
         const token = localStorage.getItem("sami_jwt");
         const usuario = localStorage.getItem("sami_usuario");
         if (!tokenVigente(token) || !usuario) {
-            limpiarSesion();
+            limpiarSesion(token ? MENSAJE_SESION_EXPIRADA : undefined);
         } else {
             try {
                 const u = JSON.parse(usuario);
@@ -283,14 +351,28 @@
             const error = document.getElementById("error");
             const feed = document.getElementById("feed");
             const fin = document.getElementById("fin");
+            const vacio = document.getElementById("vacio");
+            const ambitoConsulta = ambitoActual;
             carga.style.display = "block";
             error.style.display = "none";
+            vacio.hidden = true;
             feed.replaceChildren();
             fin.style.display = "none";
 
             try {
-                const { sismos } = await obtenerSismos();
+                const { sismos } = await obtenerSismos({ ambito: ambitoConsulta });
+                if (ambitoConsulta !== ambitoActual) return;
                 const ordenados = [...sismos].sort((a, b) => (b.tiempo || 0) - (a.tiempo || 0));
+
+                if (ordenados.length === 0) {
+                    vacio.textContent = ambitoConsulta === "ecuador"
+                        ? TEXTO_SIN_SISMOS_ECUADOR
+                        : TEXTO_SIN_SISMOS_MUNDO;
+                    vacio.hidden = false;
+                    fin.style.display = "none";
+                    return;
+                }
+
                 const LOTE = 8;
                 let indice = 0;
 
@@ -322,6 +404,17 @@
         }
 
         document.getElementById("reintentar").addEventListener("click", iniciarFeed);
+
+        for (const boton of document.querySelectorAll("#selector-ambito [data-ambito]")) {
+            boton.addEventListener("click", () => {
+                const nuevo = boton.dataset.ambito;
+                if (nuevo === ambitoActual) return;
+                ambitoActual = guardarAmbito(nuevo);
+                pintarSelectorAmbito();
+                if (tokenVigente(token) && usuario) iniciarFeed();
+            });
+        }
+        pintarSelectorAmbito();
     </script>
 </body>
 

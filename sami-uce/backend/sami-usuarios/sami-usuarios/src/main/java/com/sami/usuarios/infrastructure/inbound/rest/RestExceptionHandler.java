@@ -11,15 +11,15 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 
 /**
- * Traduce las excepciones del dominio a los mismos codigos HTTP que exponia
- * la version anterior (400, 401 y 404), manteniendo el contrato REST.
+ * Traduce las excepciones del dominio a codigos HTTP del contrato REST
+ * (400, 401, 404 y 409 para un email ya registrado).
  */
 @RestControllerAdvice
 public class RestExceptionHandler {
 
     @ExceptionHandler(UsuarioYaExisteException.class)
     public ResponseEntity<Map<String, String>> usuarioYaExiste(UsuarioYaExisteException e) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", e.getMessage()));
     }
 

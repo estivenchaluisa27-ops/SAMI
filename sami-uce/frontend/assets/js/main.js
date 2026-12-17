@@ -1,12 +1,13 @@
 // =====================================================
 // PUNTO DE ENTRADA: sesión (JWT) + orquestación
 // =====================================================
-import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO } from "./config.js";
+import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO, TEXTO_SIN_SISMOS_MUNDO } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
-import { limpiarSesion, tokenVigente } from "./session.js";
+import { iniciarNavbar } from "./navbar.js";
+import { MENSAJE_SESION_EXPIRADA, limpiarSesion, tokenVigente } from "./session.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
-import { mostrarError, ocultarDetalle as ocultarDetallePanel, ocultarPanelMovil, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarPanelFlotante, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
-import { bucketAntiguedad } from "./semaphore.js";
+import { mostrarError, ocultarDetalle as ocultarDetallePanel, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
+import { bucketAntiguedad, contarPorClase } from "./semaphore.js";
 import { distanciaKm, estadoOnda, anillosGeoJSON, ondaRelevante } from "./waves.js";
 import { anillosAlcanceGeoJSON, radiosDeAlcance, mmiEnUsuario } from "./alcance.js";
 import { obtenerUbicacion, leerUbicacionGuardada } from "./usuario.js";
@@ -19,30 +20,17 @@ const usuarioGuardado = localStorage.getItem("sami_usuario");
 
 if (!tokenSesion || !usuarioGuardado || !tokenVigente(tokenSesion)) {
     // Sin sesión o con el JWT vencido: limpiar y volver al login (RN-18)
-    limpiarSesion();
-} else {
-    // Sí inició sesión → mostrar saludo en el panel
-    try {
-        const u = JSON.parse(usuarioGuardado);
-        document.getElementById("user-nombre").textContent = u.nombre;
-        document.getElementById("user-rol").textContent = u.rol;
-        document.getElementById("user-info").style.display = "block";
-    } catch (e) {
-        console.warn("Error al leer datos de sesión:", e);
-        limpiarSesion();
-    }
+    limpiarSesion(tokenSesion ? MENSAJE_SESION_EXPIRADA : undefined);
 }
 
-function cerrarSesionMapa() {
-    limpiarSesion();
-}
-
-document.getElementById("btn-cerrar-sesion").addEventListener("click", cerrarSesionMapa);
+// Sesión, enlace administrativo (solo ADMINISTRADOR), cierre de sesión y
+// hoja "Más" viven en la barra inferior compartida.
+iniciarNavbar({ pagina: "mapa" });
 
 // =====================================================
 // M4: ONDAS, UBICACIÓN DEL USUARIO Y MODO DEMO
 // =====================================================
-let sismosActuales = [];      // últimos sismos cargados (fuente real)
+let sismosActuales = [];      // últimos sismos cargados (fuente real, siempre del mundo)
 let ubicacion = null;         // {lng, lat, fuente} o null
 let eventoDemo = null;        // evento sintético {id:'demo', ...} o null
 let eventoSeleccionado = null; // sismo abierto en la tarjeta de detalle (M5: ETA por tick)
@@ -235,9 +223,13 @@ let numAnillos = 0;
 // =====================================================
 // ORQUESTACIÓN: mapa + datos
 // =====================================================
+// ORION vive en su propia pantalla (orion.html); el mapa ya no lo contiene.
+// El mapa muestra siempre todos los sismos del mundo (sin selector de ámbito).
 try {
     const ui = iniciarMapa("globo", {
         motorListo() {
+            // No se mueve la cámara al cargar: el globo aparece completo y
+            // girando; se detiene de forma permanente con la interacción o el zoom.
             document.getElementById("estado").textContent = "Motor listo. Cargando sismos...";
         },
         cargarSismos: arrancarCarga,
@@ -256,7 +248,6 @@ try {
             eventoSeleccionado = null;
             ocultarDetallePanel();
         },
-        ocultarPanelMovil,
         // (M4) El clic manual del mapa fijó la ubicación: sincronizar estado
         ubicacionFijada(lngLat) {
             ubicacion = { lng: lngLat.lng, lat: lngLat.lat, fuente: "manual" };
@@ -285,7 +276,6 @@ try {
         uiMapa.setUsuario(guardada);
         actualizarAlcance();
     }
-    configurarPanelFlotante();
     configurarControlesUbicacion({
         onUsarMiUbicacion: iniciarUbicacion,
         onFijarClic: ui.activarModoFijarClic,
@@ -319,17 +309,18 @@ try {
 async function cargarSismos(mapa) {
     const estado = document.getElementById("estado");
     try {
-        const { sismos, fuente } = await obtenerSismos();
+        const { sismos, fuente } = await obtenerSismos({ ambito: "mundo" });
         sismosActuales = sismos; // (M4) disponible para el tick de ondas
 
-        const hora = new Date().toLocaleTimeString("es-EC", { timeZone: "America/Guayaquil" });
-        estado.textContent = sismos.length + " sismos cargados. Actualizado a las " + hora + ". Fuente: " + fuente + ".";
+        if (sismos.length === 0) {
+            estado.textContent = TEXTO_SIN_SISMOS_MUNDO;
+        } else {
+            const hora = new Date().toLocaleTimeString("es-EC", { timeZone: "America/Guayaquil" });
+            estado.textContent = sismos.length + " sismos del mundo cargados. Actualizado a las " + hora + ". Fuente: " + fuente + ".";
+        }
 
         // Conteo por clase de MAGNITUD (M2: rojo/naranja/verde ya vienen de sismos-source)
-        const contadores = { rojo: 0, naranja: 0, verde: 0 };
-        for (const s of sismos) {
-            if (s.clase in contadores) contadores[s.clase]++;
-        }
+        const contadores = contarPorClase(sismos);
         for (const clase of Object.keys(contadores)) {
             const el = document.getElementById("cuenta-" + clase);
             if (el) el.textContent = String(contadores[clase]);

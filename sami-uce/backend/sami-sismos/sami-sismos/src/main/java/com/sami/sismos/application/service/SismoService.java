@@ -1,6 +1,7 @@
 package com.sami.sismos.application.service;
 
 import com.sami.sismos.domain.event.EventoDominio;
+import com.sami.sismos.domain.model.AmbitoGeografico;
 import com.sami.sismos.domain.model.ClaseSismo;
 import com.sami.sismos.domain.model.Sismo;
 import com.sami.sismos.domain.model.SismoId;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 /**
  * Casos de uso del contexto Monitoreo Sismico.
@@ -105,12 +107,29 @@ public class SismoService {
 
     /** Sismos de la ultima semana, con filtros opcionales por clase y magnitud minima. */
     public List<Sismo> listar(String clase, Double magMin) {
+        return listar(clase, magMin, AmbitoGeografico.POR_DEFECTO, null);
+    }
+
+    /**
+     * Sismos de la ultima semana dentro de un ambito geografico, con un limite
+     * opcional de resultados ya filtrados. El orden es el del repositorio
+     * (mas reciente primero).
+     */
+    public List<Sismo> listar(String clase, Double magMin,
+                              AmbitoGeografico ambito, Integer limite) {
         Instant ahora = Instant.now();
         ClaseSismo filtro = clase == null ? null : ClaseSismo.desdeEtiqueta(clase);
-        return repositorio.buscarDesde(ahora.minus(VENTANA)).stream()
+        AmbitoGeografico ambitoFiltro = ambito == null ? AmbitoGeografico.POR_DEFECTO : ambito;
+
+        Stream<Sismo> sismos = repositorio.buscarDesde(ahora.minus(VENTANA)).stream()
                 .filter(s -> filtro == null || s.clase() == filtro)
                 .filter(s -> magMin == null || s.getMagnitud().alMenos(magMin))
-                .toList();
+                .filter(ambitoFiltro::contiene);
+
+        if (limite != null) {
+            sismos = sismos.limit(limite);
+        }
+        return sismos.toList();
     }
 
     public Optional<Sismo> buscar(String idUsgs) {

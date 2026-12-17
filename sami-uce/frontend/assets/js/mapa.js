@@ -2,13 +2,19 @@
 // MAPA: estilo, capas, interacción y giro automático
 // =====================================================
 import {
-    COLOR, ZOOM_MAXIMO, ZOOM_MAX_NOMBRES, VELOCIDAD_GIRO, ZOOM_PARAR_GIRO,
+    COLOR, ZOOM_MAXIMO, ZOOM_MAX_NOMBRES, VELOCIDAD_GIRO,
     OPACIDAD_RECIENTE, OPACIDAD_DIA, OPACIDAD_PASADO,
     OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
     OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO,
     COLOR_MMI
 } from "./config.js";
 import { fijarManual } from "./usuario.js";
+import {
+    EVENTO_ROTACION,
+    decidirRotacion,
+    debeRotar,
+    siguienteLongitud
+} from "./rotacion.js";
 
 const vacioFC = () => ({ type: "FeatureCollection", features: [] });
 
@@ -72,7 +78,9 @@ const ESTILO = {
         alcance: { type: "geojson", data: vacioFC() }
     },
     layers: [
-        { id: "fondo", type: "background", paint: { "background-color": "#02060f" } },
+        // El fondo de universo es estático (CSS bajo el canvas); esta capa
+        // queda transparente para dejar verlo sin repintar nada al hacer zoom.
+        { id: "fondo", type: "background", paint: { "background-color": "rgba(0, 0, 0, 0)" } },
         { id: "sat", type: "raster", source: "sat", paint: { "raster-fade-duration": 150 } },
         { id: "ref", type: "raster", source: "ref", paint: { "raster-fade-duration": 150, "raster-opacity": 0.95 } },
         {
@@ -162,14 +170,15 @@ const ESTILO = {
     ]
 };
 
-// hooks: { motorListo(), cargarSismos(), mostrarDetalle(seleccionado), ocultarDetalle(), ocultarPanelMovil(),
+// hooks: { motorListo(), cargarSismos(), mostrarDetalle(seleccionado), ocultarDetalle(),
 //          ubicacionFijada(lngLat), ondaActualizada() }
 export function iniciar(contenedorId, hooks) {
+    const zoomGlobal = esMovil() ? 1.1 : 1.4;
     const mapa = new maplibregl.Map({
         container: contenedorId,
         style: ESTILO,
         center: [-78.5, -1.5],
-        zoom: window.matchMedia("(max-width: 700px)").matches ? 1.1 : 1.4,
+        zoom: zoomGlobal,
         minZoom: 0.8,
         maxZoom: ZOOM_MAXIMO,
         attributionControl: false
@@ -181,7 +190,17 @@ export function iniciar(contenedorId, hooks) {
     mapa.on("error", ev => console.warn("Aviso del mapa:", ev && ev.error ? ev.error.message : ev));
 
     let seleccionado = null;
-    let girando = true;
+    let rotacionActiva = decidirRotacion(true, EVENTO_ROTACION.RECARGAR);
+    const consultaMovimiento = typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    let movimientoReducido = !!(consultaMovimiento && consultaMovimiento.matches);
+    if (consultaMovimiento && typeof consultaMovimiento.addEventListener === "function") {
+        consultaMovimiento.addEventListener("change", ev => {
+            movimientoReducido = !!ev.matches;
+        });
+    }
+    const duracion = ms => (movimientoReducido ? 0 : ms);
 
     // (M4) Marcador del usuario (capa visual viva en mapa.js; usuario.js
     // solo persiste los datos). Elemento propio para poder animarlo.
@@ -215,7 +234,7 @@ export function iniciar(contenedorId, hooks) {
             mapa.easeTo({
                 center: [coords.lng, coords.lat],
                 zoom: Math.max(mapa.getZoom(), 3.5),
-                duration: 1200
+                duration: duracion(1200)
             });
         }
     }
@@ -256,20 +275,23 @@ export function iniciar(contenedorId, hooks) {
         if (src) src.setData(fc);
     }
 
-    const panel = document.getElementById("panel");
     const hoja = document.getElementById("detalle");
+    const barraInferior = document.querySelector(".barra-inferior");
 
     function margenesMapa() {
         if (!esMovil()) return { top: 0, bottom: 0, left: 0, right: 0 };
+        const altoBarra = barraInferior ? barraInferior.offsetHeight : 56;
         return {
-            top: panel.offsetHeight + 16,
-            bottom: hoja.classList.contains("visible") ? hoja.offsetHeight + 16 : 0,
+            top: 76,
+            bottom: (hoja && hoja.classList.contains("visible") ? hoja.offsetHeight + 16 : 0) + altoBarra + 16,
             left: 0,
             right: 0
         };
     }
 
-    function detenerGiro() { girando = false; }
+    function detenerGiro(evento = EVENTO_ROTACION.MOVER_CAMARA) {
+        rotacionActiva = decidirRotacion(rotacionActiva, evento);
+    }
     function fuenteLista(id) { return mapa.getSource ? mapa.getSource(id) : null; }
 
     function masCercano(fs, punto) {
@@ -310,7 +332,6 @@ export function iniciar(contenedorId, hooks) {
             seleccionar(masCercano(fs, e.point));
         } else {
             if (seleccionado) cerrarTarjeta();
-            if (esMovil()) hooks.ocultarPanelMovil();
         }
     }
 
@@ -323,6 +344,7 @@ export function iniciar(contenedorId, hooks) {
     }
 
     function seleccionar(f) {
+        detenerGiro();
         const p = f.properties;
         seleccionado = {
             id: p.id, mag: p.mag, lugar: p.lugar,
@@ -339,13 +361,13 @@ export function iniciar(contenedorId, hooks) {
             center: [seleccionado.lng, seleccionado.lat],
             zoom: Math.max(mapa.getZoom(), 4.5),
             padding: margenesMapa(),
-            duration: 800
+            duration: duracion(800)
         });
     }
 
     function cerrarTarjeta() {
         hooks.ocultarDetalle();
-        if (esMovil()) mapa.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 400 });
+        if (esMovil()) mapa.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: duracion(400) });
         seleccionado = null;
         const sel = fuenteLista("sel");
         if (sel) sel.setData(vacioFC());
@@ -357,19 +379,30 @@ export function iniciar(contenedorId, hooks) {
         let ultimo = performance.now();
         (function bucle(ahora) {
             requestAnimationFrame(bucle);
-            const dt = Math.min(0.1, (ahora - ultimo) / 1000);
+            const dt = Math.max(0, (ahora - ultimo) / 1000);
             ultimo = ahora;
-            if (girando && mapa.getZoom() < ZOOM_PARAR_GIRO) {
+            if (debeRotar({ activa: rotacionActiva, zoom: mapa.getZoom() })) {
                 const c = mapa.getCenter();
-                let lng = c.lng - VELOCIDAD_GIRO * dt;
-                if (lng < -180) lng += 360;
+                const lng = siguienteLongitud(c.lng, dt, VELOCIDAD_GIRO);
                 mapa.setCenter([lng, c.lat]);
             }
         })(performance.now());
 
-        mapa.on("mousedown", detenerGiro);
-        mapa.on("touchstart", detenerGiro);
-        mapa.on("wheel", detenerGiro);
+        // Cualquier interacción del usuario o movimiento de cámara detiene el
+        // giro de forma permanente hasta recargar la página.
+        const detenerPorInteraccion = () => detenerGiro(EVENTO_ROTACION.INTERACCION);
+        mapa.on("mousedown", detenerPorInteraccion);
+        mapa.on("touchstart", detenerPorInteraccion);
+        mapa.on("touchmove", detenerPorInteraccion);
+        mapa.on("wheel", detenerPorInteraccion);
+        mapa.on("dragstart", detenerPorInteraccion);
+        mapa.on("click", detenerPorInteraccion);
+        mapa.on("movestart", ev => {
+            if (ev && ev.originalEvent) detenerPorInteraccion();
+        });
+        mapa.on("zoomstart", ev => {
+            if (ev && ev.originalEvent) detenerPorInteraccion();
+        });
 
         mapa.on("click", alClic);
         mapa.on("mousemove", alMover);

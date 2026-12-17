@@ -669,6 +669,13 @@
         document.getElementById("log-pass").value = "";
         mostrarMensaje("Sesión cerrada.", "ok");
     }
+
+    // Aviso único tras una redirección por 401 (sesión expirada).
+    const avisoSesion = sessionStorage.getItem("sami_aviso_sesion");
+    if (avisoSesion) {
+        sessionStorage.removeItem("sami_aviso_sesion");
+        mostrarMensaje(avisoSesion, "error");
+    }
 </script>
 </body>
 </html>

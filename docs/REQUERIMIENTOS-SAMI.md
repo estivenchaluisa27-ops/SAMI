@@ -129,7 +129,7 @@ Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta 
 | RF-0205 | Clic (tolerancia táctil ±12 px) abre ficha del evento con anillo de selección | Must | F1 | Prueba manual en móvil y escritorio |
 | RF-0206 | Geolocalización del usuario (Web Geolocation API, solo con permiso) + distancia al sismo más cercano | Must | F1 | Con permiso: marcador "mi ubicación" y distancia en km |
 | RF-0207 | Filtros: fecha (desde/hasta) y magnitud mínima; fuente cuando el adapter IGEPN esté activo | Must | F1 | Filtros se reflejan en mapa y contadores |
-| RF-0208 | Giro automático del globo que se detiene al interactuar; opción "reducir movimiento" respetada | Should | F1 | `prefers-reduced-motion` desactiva giro y pulsos |
+| RF-0208 | Giro automático del globo que se detiene al interactuar o hacer zoom; `prefers-reduced-motion` acorta las transiciones de cámara pero no desactiva el giro | Should | F1 | El globo gira al abrir con movimiento reducido activo y se detiene con interacción o zoom |
 | RF-0209 | Modo rendimiento móvil: si el globo degrada FPS en gama media, cambiar a proyección mercator automáticamente u ofrecerla | Should | F1 | Medición en dispositivo real; registro de la decisión |
 | RF-0210 | Actualización sin recargar (SSE/WebSocket) para eventos nuevos | Should | F1/S3 | Evento nuevo aparece sin refresco manual |
 
@@ -415,7 +415,7 @@ Premium y urgente (no genérico), pero **calmado en emergencia**: la info primer
 | `--naranja` | `#ff9f1c` | Sismos: magnitud 4,0–5,9 / atención (9,7:1 ✔) |
 | `--verde` | `#2ecc71` | Sismos: magnitud <4,0 / ok (9,4:1 ✔) |
 | Cielo globo | `#0b1e3a` / `#2a5a9c` | `sky-color` / `horizon-color` de MapLibre |
-| Fondo globo | `#02060f` | `background-color` del estilo |
+| Fondo globo | `#02060f` + `assets/fondo-universo.svg` | CSS estático de `#globo`; la capa `fondo` de MapLibre queda transparente |
 
 Semántica visual (D4): **color semántico = magnitud** (convención de semáforo familiar, umbral SAMI rojo ≥6,0) · **tamaño del punto = magnitud** · **tamaño de la onda = alcance (km)** · **antigüedad = opacidad** del punto y del halo (≤1 h 1,0 · ≤24 h 0,55 · resto 0,25). Las zonas MMI de alcance usan una escala propia de intensidad, no la paleta del marcador; aunque VII y V comparten hex, pertenecen a otra capa y no cambian la clase del sismo. Nunca depender solo del color: el tamaño del punto y de la onda aportan redundancia.
 

@@ -3,6 +3,7 @@ package com.sami.sismos.application.service;
 import com.sami.sismos.domain.event.EventoDominio;
 import com.sami.sismos.domain.event.SismoCorregido;
 import com.sami.sismos.domain.event.SismoRegistrado;
+import com.sami.sismos.domain.model.AmbitoGeografico;
 import com.sami.sismos.domain.model.Coordenada;
 import com.sami.sismos.domain.model.Lugar;
 import com.sami.sismos.domain.model.Magnitud;
@@ -161,6 +162,44 @@ class SismoServiceTest {
 
         assertEquals("USGS no responde", servicio.ultimoError());
         assertEquals(1, repositorio.datos.size(), "El error no borra los datos guardados");
+    }
+
+    @Test
+    void listarFiltraPorAmbitoEcuadorSinPerderLosDelMundo() {
+        Instant ahora = Instant.now();
+        repositorio.datos.put("ecuador", sismo("ecuador", 4.5, ahora));
+        repositorio.datos.put("alaska", Sismo.rehidratar(
+                new SismoId("alaska"),
+                new Magnitud(5.0),
+                new Lugar("70 km al suroeste de Anchorage, Alaska"),
+                new Coordenada(61.0, -150.0),
+                new Profundidad(30.0),
+                ahora));
+
+        assertEquals(1, servicio.listar(null, null, AmbitoGeografico.ECUADOR, null).size());
+        assertEquals(2, servicio.listar(null, null, AmbitoGeografico.MUNDO, null).size());
+        assertEquals(2, servicio.listar(null, null).size(),
+                "El listado historico sigue devolviendo el mundo");
+    }
+
+    @Test
+    void listarAplicaLimiteDespuesDeFiltrarPorAmbito() {
+        Instant ahora = Instant.now();
+        repositorio.datos.put("uno", sismo("uno", 4.5, ahora));
+        repositorio.datos.put("dos", sismo("dos", 4.5, ahora.minus(1, ChronoUnit.MINUTES)));
+        repositorio.datos.put("tres", sismo("tres", 4.5, ahora.minus(2, ChronoUnit.MINUTES)));
+        repositorio.datos.put("alaska", Sismo.rehidratar(
+                new SismoId("alaska"),
+                new Magnitud(5.0),
+                new Lugar("Alaska"),
+                new Coordenada(61.0, -150.0),
+                new Profundidad(30.0),
+                ahora));
+
+        List<Sismo> dosPrimeros = servicio.listar(null, null, AmbitoGeografico.ECUADOR, 2);
+
+        assertEquals(2, dosPrimeros.size());
+        assertEquals(0, servicio.listar(null, null, AmbitoGeografico.ECUADOR, 0).size());
     }
 
     // --- Adaptadores en memoria, solo para la prueba ---

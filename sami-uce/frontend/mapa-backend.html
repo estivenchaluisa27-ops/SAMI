@@ -5,6 +5,18 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>SAMI - Mapa 3D (conectado al backend)</title>
+    <script>
+        // ORION es una pantalla propia: cualquier enlace antiguo con #orion redirige allí.
+        (function () {
+            function redirigirOrion() {
+                if (window.location.hash === "#orion") {
+                    window.location.replace("orion.html");
+                }
+            }
+            redirigirOrion();
+            window.addEventListener("hashchange", redirigirOrion);
+        })();
+    </script>
 
     <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css" rel="stylesheet">
 
@@ -39,6 +51,16 @@
         #globo {
             position: fixed;
             inset: 0;
+            z-index: var(--z-mapa);
+            /* Fondo estático de universo: se pinta una sola vez y no cuesta
+               nada al hacer zoom; el canvas del mapa es transparente encima. */
+            background-color: #02060f;
+            background-image:
+                url("assets/fondo-universo.svg"),
+                radial-gradient(ellipse at 50% 46%, #0a162c 0%, #050b18 55%, #02040a 100%);
+            background-position: center;
+            background-size: cover;
+            background-repeat: no-repeat;
         }
 
         .maplibregl-canvas {
@@ -69,102 +91,12 @@
             background-color: rgba(255, 255, 255, 0.08) !important;
         }
 
-        /* --- ESQUINA INFERIOR DERECHA: botón flotante + panel + tarjeta --- */
-        #esquina {
-            position: fixed;
-            right: max(16px, env(safe-area-inset-right));
-            bottom: max(16px, env(safe-area-inset-bottom));
-            max-height: calc(100vh - max(16px, env(safe-area-inset-bottom)) - 16px);
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            justify-content: flex-end;
-            gap: 10px;
-            z-index: 10;
-        }
-
-        #btn-flotante {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 14px;
-            background: var(--panel);
-            backdrop-filter: blur(10px);
-            border: 1px solid var(--borde);
-            border-radius: 14px;
-            color: var(--texto);
-            font-family: inherit;
-            font-size: 0.9rem;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-            cursor: pointer;
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
-        }
-
-        #btn-flotante .chevron {
-            font-size: 0.8rem;
-            color: var(--texto-suave);
-            transition: transform 0.2s;
-        }
-
-        #esquina.expandido #btn-flotante .chevron {
-            transform: rotate(180deg);
-        }
-
-        #esquina.expandido #btn-flotante .etiqueta {
-            display: none;
-        }
-
-        #btn-flotante:focus-visible {
-            outline: 2px solid var(--texto);
-        }
-
-        #panel {
-            width: min(320px, calc(100vw - 32px));
-            padding: 16px 18px;
-            background: var(--panel);
-            backdrop-filter: blur(10px);
-            border: 1px solid var(--borde);
-            border-radius: 14px;
-            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
-            display: none;
-        }
-
-        #esquina.expandido #panel {
-            display: block;
-            min-height: 0;
-            overflow-y: auto;
-        }
-
-        #panel h1 {
-            font-size: 1.35rem;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-        }
-
-        #panel .subtitulo {
-            margin-top: 2px;
-            font-size: 0.8rem;
-            color: var(--texto-suave);
-        }
-
-        #estado {
-            margin-top: 14px;
-            padding-top: 12px;
-            border-top: 1px solid var(--borde);
-            font-size: 0.75rem;
-            color: var(--texto-suave);
-            line-height: 1.4;
-        }
-
-        #ayuda {
-            margin-top: 8px;
-            font-size: 0.72rem;
-            color: var(--texto-suave);
-            line-height: 1.4;
-        }
-
+        /* --- TARJETA DE DETALLE: panel fijo (z 20) --- */
         #detalle {
+            position: fixed;
+            right: max(12px, env(safe-area-inset-right, 0px));
+            bottom: calc(var(--barra-elevacion) + 12px);
+            z-index: var(--z-paneles);
             width: min(340px, calc(100vw - 32px));
             padding: 18px;
             background: var(--panel);
@@ -264,17 +196,31 @@
             padding-top: 8px;
         }
 
+        #estado {
+            font-size: 0.76rem;
+            color: var(--texto-suave);
+            line-height: 1.4;
+        }
+
+        #ayuda {
+            font-size: 0.72rem;
+            color: var(--texto-suave);
+            line-height: 1.4;
+        }
+
         #aviso {
             position: fixed;
             left: 50%;
-            bottom: max(10px, env(safe-area-inset-bottom));
+            bottom: calc(var(--barra-elevacion) + 24px);
             transform: translateX(-50%);
-            font-size: 0.7rem;
+            max-width: calc(100vw - 24px);
+            text-align: center;
+            font-size: 0.68rem;
             color: var(--texto-suave);
-            background: rgba(5, 10, 20, 0.7);
+            background: rgba(5, 10, 20, 0.72);
             padding: 4px 12px;
             border-radius: 20px;
-            z-index: 4;
+            z-index: var(--z-controles);
             white-space: nowrap;
         }
 
@@ -289,7 +235,7 @@
             border: 1px solid var(--borde);
             padding: 6px 14px;
             border-radius: 20px;
-            z-index: 19;
+            z-index: var(--z-modales);
             display: none;
             white-space: nowrap;
         }
@@ -297,41 +243,100 @@
         #credito {
             position: fixed;
             left: 12px;
-            bottom: 6px;
+            bottom: calc(var(--barra-elevacion) + 4px);
             font-size: 10px;
             color: var(--texto-suave);
-            z-index: 4;
-            max-width: 70vw;
+            z-index: var(--z-controles);
+            max-width: calc(100vw - 24px);
         }
 
-        /* --- TARJETA SUPERIOR IZQUIERDA: leyenda de magnitud (M2) --- */
+        /* --- LEYENDA DE MAGNITUD PLEGABLE (versión mínima) --- */
         #tarjeta-magnitud {
             position: fixed;
             top: 16px;
             left: 16px;
             max-width: 260px;
-            padding: 12px 14px;
             background: var(--panel);
             backdrop-filter: blur(10px);
             border: 1px solid var(--borde);
             border-radius: 14px;
             box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
-            z-index: 10;
+            z-index: var(--z-controles);
+            overflow: hidden;
         }
 
-        #tarjeta-magnitud h2 {
-            font-size: 1.35rem;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-        }
-
-        #tarjeta-magnitud .fila {
-            margin-top: 8px;
+        #tarjeta-magnitud > summary {
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 0.75rem;
+            min-height: 44px;
+            padding: 8px 12px;
+            cursor: pointer;
+            list-style: none;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+        }
+
+        #tarjeta-magnitud > summary::-webkit-details-marker {
+            display: none;
+        }
+
+        #tarjeta-magnitud > summary::after {
+            content: "▾";
+            margin-left: auto;
+            color: var(--texto-suave);
+            transition: transform 0.18s ease;
+        }
+
+        #tarjeta-magnitud[open] > summary::after {
+            transform: rotate(180deg);
+        }
+
+        #tarjeta-magnitud .leyenda-mini {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        #tarjeta-magnitud .leyenda-mini .punto {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        #tarjeta-magnitud .punto.mag-rojo,
+        #tarjeta-magnitud .fila.mag-rojo .punto {
+            background: var(--rojo);
+        }
+
+        #tarjeta-magnitud .punto.mag-naranja,
+        #tarjeta-magnitud .fila.mag-naranja .punto {
+            background: var(--naranja);
+        }
+
+        #tarjeta-magnitud .punto.mag-verde,
+        #tarjeta-magnitud .fila.mag-verde .punto {
+            background: var(--verde);
+        }
+
+        #tarjeta-magnitud[open] > summary {
+            border-bottom: 1px solid var(--borde);
+        }
+
+        #tarjeta-magnitud .fila {
+            margin: 0;
+            padding: 6px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.72rem;
             line-height: 1.35;
+        }
+
+        #tarjeta-magnitud .fila:last-child {
+            padding-bottom: 10px;
         }
 
         #tarjeta-magnitud .punto {
@@ -339,18 +344,6 @@
             width: 10px;
             height: 10px;
             border-radius: 50%;
-        }
-
-        #tarjeta-magnitud .fila.mag-rojo .punto {
-            background: var(--rojo);
-        }
-
-        #tarjeta-magnitud .fila.mag-naranja .punto {
-            background: var(--naranja);
-        }
-
-        #tarjeta-magnitud .fila.mag-verde .punto {
-            background: var(--verde);
         }
 
         #tarjeta-magnitud .rango {
@@ -383,7 +376,7 @@
             padding: 10px 14px;
             border-radius: 10px;
             font-size: 0.8rem;
-            z-index: 20;
+            z-index: var(--z-modales);
             display: none;
             border: 1px solid rgba(255, 120, 120, 0.5);
             line-height: 1.4;
@@ -391,70 +384,6 @@
 
         #detalle .fila-sup {
             display: block;
-        }
-
-        /* --- INFO DE USUARIO + CERRAR SESIÓN --- */
-        #user-info {
-            margin-top: 14px;
-            padding-top: 12px;
-            border-top: 1px solid var(--borde);
-            font-size: 0.75rem;
-            color: var(--texto-suave);
-            line-height: 1.4;
-            display: none;
-        }
-
-        #user-info .saludo {
-            color: var(--texto);
-            font-weight: 600;
-            font-size: 0.9rem;
-            margin-bottom: 4px;
-        }
-
-        #user-info .rol {
-            color: var(--texto-suave);
-            font-size: 0.72rem;
-        }
-
-        #btn-cerrar-sesion {
-            margin-top: 10px;
-            width: 100%;
-            padding: 8px;
-            background: rgba(255, 65, 54, 0.12);
-            border: 1px solid rgba(255, 65, 54, 0.35);
-            color: var(--rojo);
-            border-radius: 8px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            font-family: inherit;
-        }
-
-        #btn-cerrar-sesion:hover {
-            background: rgba(255, 65, 54, 0.22);
-            transform: translateY(-1px);
-        }
-
-        #btn-noticias {
-            display: block;
-            margin-top: 10px;
-            width: 100%;
-            padding: 8px;
-            background: rgba(11, 107, 255, 0.12);
-            border: 1px solid rgba(11, 107, 255, 0.35);
-            border-radius: 8px;
-            color: #9dc2ff;
-            font-size: 0.78rem;
-            font-weight: 600;
-            text-align: center;
-            text-decoration: none;
-            transition: all 0.2s;
-        }
-
-        #btn-noticias:hover {
-            background: rgba(11, 107, 255, 0.22);
-            transform: translateY(-1px);
         }
 
         /* --- M4: MARCADOR DEL USUARIO (pin SVG blanco con núcleo rojo) --- */
@@ -490,11 +419,8 @@
             50% { transform: scale(1.35); }
         }
 
-        /* --- M4: CONTROLES DE UBICACIÓN Y DEMO (estética de #btn-cerrar-sesion) --- */
+        /* --- M4: CONTROLES DE UBICACIÓN Y OPACIDAD DE BOTONES --- */
         #controles-ubicacion {
-            margin-top: 14px;
-            padding-top: 12px;
-            border-top: 1px solid var(--borde);
             display: flex;
             flex-direction: column;
             gap: 8px;
@@ -502,6 +428,7 @@
 
         .btn-accion {
             width: 100%;
+            min-height: 44px;
             padding: 8px;
             display: inline-flex;
             align-items: center;
@@ -693,43 +620,15 @@
         }
 
         @media (max-width: 700px), (max-height: 520px) {
-            #aviso {
-                display: none;
-            }
-
             .maplibregl-ctrl-top-right {
                 display: none;
             }
 
-            #esquina {
-                right: max(8px, env(safe-area-inset-right));
-                bottom: max(8px, env(safe-area-inset-bottom));
-                gap: 8px;
-            }
-
-            #panel {
-                width: calc(100vw - 16px);
-                padding: 8px 12px;
-                border-radius: 14px;
-            }
-
-            #panel h1 {
-                font-size: 1.1rem;
-            }
-
-            #btn-flotante {
-                padding: 6px 12px;
-                font-size: 0.85rem;
-            }
-
-            #panel-detalle {
-                max-height: 52vh;
-                overflow-y: auto;
-                margin-top: 8px;
-            }
-
             #detalle {
-                width: calc(100vw - 16px);
+                left: 8px;
+                right: 8px;
+                bottom: calc(var(--barra-elevacion) + 8px);
+                width: auto;
                 padding: 10px 14px 12px;
                 max-height: 42vh;
                 overflow-y: auto;
@@ -777,33 +676,49 @@
             }
 
             #credito {
-                bottom: max(6px, env(safe-area-inset-bottom));
+                left: 8px;
+                bottom: calc(var(--barra-elevacion) + 4px);
                 font-size: 9px;
             }
 
-            #tarjeta-magnitud {
-                top: 8px;
-                left: 8px;
-                max-width: calc(100vw - 16px);
-                padding: 8px 12px;
+            #aviso {
+                font-size: 0.62rem;
+                white-space: normal;
+                width: max-content;
+                max-width: calc(100vw - 24px);
             }
 
-            #tarjeta-magnitud h2 {
-                font-size: 1.1rem;
+            #tarjeta-magnitud {
+                top: calc(64px + env(safe-area-inset-top, 0px));
+                left: 8px;
+                max-width: min(230px, calc(100vw - 16px));
+            }
+
+            #tarjeta-magnitud > summary {
+                padding: 8px 10px;
+                font-size: 0.8rem;
             }
 
             #tarjeta-magnitud .fila {
-                font-size: 0.7rem;
+                font-size: 0.68rem;
             }
         }
     </style>
+    <link rel="stylesheet" href="assets/css/navbar.css">
 </head>
 
 <body>
     <div id="globo"></div>
 
-    <aside id="tarjeta-magnitud" aria-label="Leyenda de colores por magnitud">
-        <h2>Magnitud</h2>
+    <details id="tarjeta-magnitud" aria-label="Leyenda de colores por magnitud">
+        <summary>
+            <span>Magnitud</span>
+            <span class="leyenda-mini" aria-hidden="true">
+                <span class="punto mag-rojo"></span>
+                <span class="punto mag-naranja"></span>
+                <span class="punto mag-verde"></span>
+            </span>
+        </summary>
         <div class="fila mag-rojo">
             <span class="punto" aria-hidden="true"></span>
             <span class="rango">M ≥ 6.0</span>
@@ -822,79 +737,82 @@
             <span class="desc">Leve: rara vez se siente o daña</span>
             <span class="cuenta" id="cuenta-verde">0</span>
         </div>
-    </aside>
+    </details>
 
-    <div id="esquina">
-        <button id="btn-flotante" aria-expanded="true" aria-controls="panel"
-            aria-label="Mostrar u ocultar el panel de información">
-            <span class="etiqueta">SAMI</span><span class="chevron" aria-hidden="true">&#9662;</span>
-        </button>
+    <aside id="hoja-mas-fondo" class="hoja-mas-fondo" hidden></aside>
 
-        <section id="panel" aria-label="Resumen de sismos">
-            <h1>SAMI</h1>
-            <div id="panel-detalle">
-                <p class="subtitulo">Sistema de Alerta y Monitoreo Inteligente</p>
+    <aside id="hoja-mas" class="hoja-mas" hidden aria-label="Más opciones de SAMI">
+        <header class="hoja-mas__cabecera">
+            <h2>Más</h2>
+            <button type="button" id="btn-cerrar-mas" class="hoja-mas__cerrar" aria-label="Cerrar Más">&times;</button>
+        </header>
+        <div class="hoja-mas__contenido">
+            <section id="user-info" class="hoja-mas__seccion" hidden>
+                <p class="hoja-mas__saludo">Hola, <span id="user-nombre">-</span> · <span id="user-rol">-</span></p>
+                <a id="btn-admin" href="admin.html">Panel administrativo</a>
+                <button id="btn-cerrar-sesion" type="button">Cerrar sesión</button>
+            </section>
 
-                <p id="estado">Iniciando motor 3D...</p>
-                <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
-                    color para ver la información del sismo. El color indica la magnitud (rojo = más grave), el tamaño del punto refuerza la magnitud, el tamaño de la onda indica el alcance y la opacidad indica la antigüedad.</p>
-
-                <!-- Info de Usuario + Botón Cerrar Sesión -->
-                <div id="user-info">
-                    <div class="saludo">Hola, <span id="user-nombre">-</span></div>
-                    <div class="rol">Rol: <span id="user-rol">-</span></div>
-                    <a id="btn-noticias" href="noticias.html">Ver noticias</a>
-                    <button id="btn-cerrar-sesion">Cerrar sesión</button>
-                </div>
-
-                <!-- M4: ubicación del usuario + modo demo (SIMULACIÓN etiquetada) -->
+            <section class="hoja-mas__seccion">
+                <h3>Ubicación</h3>
                 <div id="controles-ubicacion">
-                    <button id="btn-mi-ubicacion" class="btn-accion"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h16v16H0z" fill="none"/><g fill="#f10d0d"><path d="M10.361 10.485C11.354 10.94 12 11.672 12 12.5c0 1.38-1.79 2.5-4 2.5s-4-1.12-4-2.5c0-.828.645-1.56 1.638-2.015l.267.354c.454.593.886 1.16 1.268 1.723a1 1 0 0 0 1.654 0a39 39 0 0 1 1.268-1.723z"/><path d="M8 1c2.4 0 4 1.572 4 3.929c0 2.058-1.83 4.117-3.36 6.176A26 26 0 0 0 8 12c-.418-.616-.89-1.232-1.361-1.849C5.309 8.411 4 6.67 4 4.93C4 2.572 5.6 1 8 1m0 1.964c-.53 0-1.039.208-1.414.576A1.95 1.95 0 0 0 6 4.929c0 .52.21 1.02.586 1.388c.375.369.884.576 1.414.576s1.039-.207 1.414-.576a1.94 1.94 0 0 0 0-2.776A2.02 2.02 0 0 0 8 2.964"/></g></svg>Usar mi ubicación</button>
-                    <button id="btn-fijar-clic" class="btn-accion" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4 4"/><path d="M6.5 1.2v1.6M6.5 10.2v1.6M1.2 6.5h1.6M10.2 6.5h1.6"/></svg>Fijar con clic</button>
-                    <button id="btn-probar-alerta" class="btn-accion"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M8 2L14.5 13.5H1.5L8 2z"/><path d="M8 6.5v3.2" stroke-linecap="round"/><circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none"/></svg>Probar alerta (SIMULACIÓN)</button>
+                    <button id="btn-mi-ubicacion" class="btn-accion" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h16v16H0z" fill="none"/><g fill="#f10d0d"><path d="M10.361 10.485C11.354 10.94 12 11.672 12 12.5c0 1.38-1.79 2.5-4 2.5s-4-1.12-4-2.5c0-.828.645-1.56 1.638-2.015l.267.354c.454.593.886 1.16 1.268 1.723a1 1 0 0 0 1.654 0a39 39 0 0 1 1.268-1.723z"/><path d="M8 1c2.4 0 4 1.572 4 3.929c0 2.058-1.83 4.117-3.36 6.176A26 26 0 0 0 8 12c-.418-.616-.89-1.232-1.361-1.849C5.309 8.411 4 6.67 4 4.93C4 2.572 5.6 1 8 1m0 1.964c-.53 0-1.039.208-1.414.576A1.95 1.95 0 0 0 6 4.929c0 .52.21 1.02.586 1.388c.375.369.884.576 1.414.576s1.039-.207 1.414-.576a1.94 1.94 0 0 0 0-2.776A2.02 2.02 0 0 0 8 2.964"/></g></svg>Usar mi ubicación</button>
+                    <button id="btn-fijar-clic" class="btn-accion" type="button" aria-pressed="false"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4 4"/><path d="M6.5 1.2v1.6M6.5 10.2v1.6M1.2 6.5h1.6M10.2 6.5h1.6"/></svg>Fijar con clic</button>
+                </div>
+            </section>
+
+            <details id="herramientas-demo" class="hoja-mas__demo">
+                <summary>Herramientas demo (SIMULACIÓN)</summary>
+                <div class="hoja-mas__demo-contenido">
+                    <button id="btn-probar-alerta" class="btn-accion" type="button"><svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M8 2L14.5 13.5H1.5L8 2z"/><path d="M8 6.5v3.2" stroke-linecap="round"/><circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none"/></svg>Probar alerta (SIMULACIÓN)</button>
+                    <fieldset id="simulador">
+                        <legend>Simulador (SIMULACIÓN)</legend>
+                        <div class="sim-fila">
+                            <label for="sim-mag">Magnitud</label>
+                            <input type="number" id="sim-mag-num" min="3" max="9" step="0.1" value="7.0" aria-label="Magnitud del sismo simulado">
+                        </div>
+                        <input type="range" id="sim-mag" min="3" max="9" step="0.1" value="7" aria-label="Magnitud (deslizador)">
+                        <div class="sim-fila">
+                            <label for="sim-prof">Profundidad (km)</label>
+                            <input type="number" id="sim-prof-num" min="0" max="700" step="5" value="10" aria-label="Profundidad del sismo simulado">
+                        </div>
+                        <input type="range" id="sim-prof" min="0" max="700" step="5" value="10" aria-label="Profundidad (deslizador)">
+                        <div class="sim-fila"><label for="sim-modo">Epicentro</label></div>
+                        <select id="sim-modo">
+                            <option value="cerca">A ~550 km al SE de mí</option>
+                            <option value="clic">Fijar con clic en el mapa</option>
+                        </select>
+                        <button id="btn-fijar-epicentro" class="btn-accion" type="button" aria-pressed="false" hidden>Fijar epicentro con clic</button>
+                        <div class="sim-botones">
+                            <button id="btn-simular" class="btn-accion" type="button">Simular</button>
+                            <button id="btn-detener-sim" class="btn-accion" type="button" hidden>Detener</button>
+                        </div>
+                        <div id="sim-resultados" aria-live="polite"></div>
+                    </fieldset>
                     <p class="nota-ondas">La onda &laquo;en curso&raquo; es física real para eventos lejanos; para
                         sismos cercanos es demostrativa. La prueba usa un evento simulado.</p>
                 </div>
+            </details>
 
-                <!-- M5: leyenda de zonas de intensidad (visible solo si hay zonas dibujadas) -->
-                <div id="leyenda-mmi" aria-label="Leyenda de intensidad sísmica">
-                    <h3>Alcance (intensidad MMI)</h3>
-                    <div class="fila-mmi"><span class="chip" style="background:#ff4136" aria-hidden="true"></span><span class="grado">VII</span><span class="desc-mmi">Muy fuerte: daño considerable</span></div>
-                    <div class="fila-mmi"><span class="chip" style="background:#ff7b1c" aria-hidden="true"></span><span class="grado">VI</span><span class="desc-mmi">Fuerte: daño leve en estructuras</span></div>
-                    <div class="fila-mmi"><span class="chip" style="background:#ff9f1c" aria-hidden="true"></span><span class="grado">V</span><span class="desc-mmi">Moderado: sentido por casi todos</span></div>
-                    <div class="fila-mmi"><span class="chip" style="background:#ffd166" aria-hidden="true"></span><span class="grado">IV</span><span class="desc-mmi">Ligero: sentido por muchos</span></div>
-                    <div class="fila-mmi"><span class="chip" style="background:#8fbf9f" aria-hidden="true"></span><span class="grado">II</span><span class="desc-mmi">Débil: sentido por pocos en reposo</span></div>
-                </div>
-
-                <!-- M5: simulador de escenarios (siempre SIMULACIÓN) -->
-                <fieldset id="simulador">
-                    <legend>Simulador (SIMULACIÓN)</legend>
-                    <div class="sim-fila">
-                        <label for="sim-mag">Magnitud</label>
-                        <input type="number" id="sim-mag-num" min="3" max="9" step="0.1" value="7.0" aria-label="Magnitud del sismo simulado">
-                    </div>
-                    <input type="range" id="sim-mag" min="3" max="9" step="0.1" value="7" aria-label="Magnitud (deslizador)">
-                    <div class="sim-fila">
-                        <label for="sim-prof">Profundidad (km)</label>
-                        <input type="number" id="sim-prof-num" min="0" max="700" step="5" value="10" aria-label="Profundidad del sismo simulado">
-                    </div>
-                    <input type="range" id="sim-prof" min="0" max="700" step="5" value="10" aria-label="Profundidad (deslizador)">
-                    <div class="sim-fila"><label for="sim-modo">Epicentro</label></div>
-                    <select id="sim-modo">
-                        <option value="cerca">A ~550 km al SE de mí</option>
-                        <option value="clic">Fijar con clic en el mapa</option>
-                    </select>
-                    <button id="btn-fijar-epicentro" class="btn-accion" type="button" aria-pressed="false" hidden>Fijar epicentro con clic</button>
-                    <div class="sim-botones">
-                        <button id="btn-simular" class="btn-accion" type="button">Simular</button>
-                        <button id="btn-detener-sim" class="btn-accion" type="button" hidden>Detener</button>
-                    </div>
-                    <div id="sim-resultados" aria-live="polite"></div>
-                </fieldset>
+            <!-- M5: leyenda de zonas de intensidad (visible solo si hay zonas dibujadas) -->
+            <div id="leyenda-mmi" aria-label="Leyenda de intensidad sísmica">
+                <h3>Alcance (intensidad MMI)</h3>
+                <div class="fila-mmi"><span class="chip" style="background:#ff4136" aria-hidden="true"></span><span class="grado">VII</span><span class="desc-mmi">Muy fuerte: daño considerable</span></div>
+                <div class="fila-mmi"><span class="chip" style="background:#ff7b1c" aria-hidden="true"></span><span class="grado">VI</span><span class="desc-mmi">Fuerte: daño leve en estructuras</span></div>
+                <div class="fila-mmi"><span class="chip" style="background:#ff9f1c" aria-hidden="true"></span><span class="grado">V</span><span class="desc-mmi">Moderado: sentido por casi todos</span></div>
+                <div class="fila-mmi"><span class="chip" style="background:#ffd166" aria-hidden="true"></span><span class="grado">IV</span><span class="desc-mmi">Ligero: sentido por muchos</span></div>
+                <div class="fila-mmi"><span class="chip" style="background:#8fbf9f" aria-hidden="true"></span><span class="grado">II</span><span class="desc-mmi">Débil: sentido por pocos en reposo</span></div>
             </div>
-        </section>
 
-        <aside id="detalle" aria-live="polite">
+            <section class="hoja-mas__seccion">
+                <p id="estado">Iniciando motor 3D...</p>
+                <p id="ayuda">Arrastra para girar el globo. Rueda o pellizco para acercarte. Haz clic en cualquier punto de
+                    color para ver la información del sismo. El color indica la magnitud (rojo = más grave), el tamaño del punto refuerza la magnitud, el tamaño de la onda indica el alcance y la opacidad indica la antigüedad.</p>
+            </section>
+        </div>
+    </aside>
+
+    <aside id="detalle" aria-live="polite">
         <button class="cerrar" id="btn-cerrar" aria-label="Cerrar detalle">&times;</button>
         <div class="fila-sup">
             <div class="magnitud"><strong id="d-mag">-</strong><span>magnitud</span></div>
@@ -919,17 +837,41 @@
         <p class="nota">Dato preliminar de USGS. El riesgo de réplicas es una estimación orientativa según magnitud y
             tiempo transcurrido; no es un pronóstico ni una probabilidad. El alcance y la intensidad se estiman con el
             modelo de Allen et al. (2012, USGS ShakeMap). Para información oficial en Ecuador consulta al IGEPN.</p>
-        </aside>
-    </div>
+    </aside>
 
     <div id="aviso">Datos preliminares de USGS. Información oficial en Ecuador: IGEPN.</div>
     <div id="toast"></div>
     <div id="credito">Imágenes y fronteras © Esri, Maxar, Earthstar Geographics · Sismos: USGS</div>
     <div id="error-js"></div>
 
+    <nav id="barra-inferior" class="barra-inferior" aria-label="Navegación principal de SAMI">
+        <a class="barra-inferior__item" data-pestana="mapa" href="mapa-backend.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg>
+            Mapa
+        </a>
+        <a class="barra-inferior__item" data-pestana="orion" href="orion.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8L12 3z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>
+            Orión
+        </a>
+        <button class="barra-inferior__item" data-pestana="emergencias" type="button" disabled aria-disabled="true" title="Próximamente">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/></svg>
+            Emergencias
+            <span class="barra-inferior__pronto">Próximamente</span>
+        </button>
+        <a class="barra-inferior__item" data-pestana="noticias" href="noticias.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+            Noticias
+        </a>
+        <button class="barra-inferior__item" data-pestana="mas" id="btn-mas" type="button" aria-expanded="false" aria-controls="hoja-mas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+            Más
+        </button>
+    </nav>
+
     <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js"></script>
 
-    <script type="module" src="assets/js/main.js"></script>
+    <!-- v=2: evita reutilizar un main.js cacheado como text/plain por el servidor Python anterior. -->
+    <script type="module" src="assets/js/main.js?v=2"></script>
 </body>
 
 </html>

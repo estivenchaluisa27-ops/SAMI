@@ -1,0 +1,350 @@
+/* =====================================================
+   SAMI - BARRA INFERIOR COMPARTIDA, HOJA "MÁS" Y ESCALA Z
+   ===================================================== */
+
+:root {
+    /* Escala única de apilamiento: mapa < controles < paneles < barra < modales */
+    --z-mapa: 0;
+    --z-controles: 10;
+    --z-paneles: 20;
+    --z-barra: 50;
+    --z-modales: 60;
+
+    /* La barra mide ~56 px y flota a 12 px del borde inferior. */
+    --barra-alto: 56px;
+    --barra-margen: 12px;
+    --barra-elevacion: calc(var(--barra-alto) + var(--barra-margen) + env(safe-area-inset-bottom, 0px));
+    --barra-espacio: calc(var(--barra-elevacion) + 12px);
+
+    --nav-fondo: rgba(8, 15, 30, 0.78);
+    --nav-borde: rgba(140, 170, 220, 0.22);
+    --nav-texto: #e8eefb;
+    --nav-suave: #9fb0cd;
+    --nav-acento: #7db4ff;
+    --nav-teal: #5eead4;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* =====================================================
+   BARRA INFERIOR: 5 pestañas, píldora en escritorio
+   ===================================================== */
+.barra-inferior {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--barra-margen) + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: var(--z-barra);
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 2px;
+    width: min(520px, calc(100vw - 24px));
+    min-height: var(--barra-alto);
+    padding: 4px;
+    background: var(--nav-fondo);
+    -webkit-backdrop-filter: blur(16px) saturate(130%);
+    backdrop-filter: blur(16px) saturate(130%);
+    border: 1px solid var(--nav-borde);
+    border-radius: 999px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.barra-inferior__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 2px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--nav-suave);
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.1;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.barra-inferior__item svg {
+    width: 21px;
+    height: 21px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.barra-inferior__item:hover {
+    color: var(--nav-texto);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.barra-inferior__item:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+/* Pestaña activa resaltada */
+.barra-inferior__item[aria-current="page"],
+.barra-inferior__item[aria-expanded="true"],
+.barra-inferior__item[data-activo="true"] {
+    color: var(--nav-acento);
+    background: rgba(11, 107, 255, 0.24);
+}
+
+.barra-inferior__item:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+}
+
+.barra-inferior__pronto {
+    display: block;
+    font-size: 0.5rem;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.01em;
+}
+
+@media (max-width: 700px), (max-height: 520px) {
+    .barra-inferior {
+        left: 0;
+        right: 0;
+        bottom: 0;
+        transform: none;
+        width: 100%;
+        max-width: none;
+        min-height: calc(var(--barra-alto) + env(safe-area-inset-bottom, 0px));
+        padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+        border-left: 0;
+        border-right: 0;
+        border-bottom: 0;
+        border-radius: 16px 16px 0 0;
+    }
+
+    .barra-inferior__item {
+        min-height: 48px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .barra-inferior__item {
+        transition: none;
+    }
+}
+
+/* =====================================================
+   HOJA "MÁS": panel flotante con scroll (modal 60)
+   ===================================================== */
+.hoja-mas-fondo {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-modales);
+    background: rgba(2, 6, 14, 0.55);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+}
+
+.hoja-mas {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right, 0px));
+    bottom: calc(var(--barra-elevacion) + 12px);
+    z-index: var(--z-modales);
+    width: min(400px, calc(100vw - 24px));
+    max-height: min(72vh, 660px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    background: rgba(8, 15, 30, 0.96);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border: 1px solid var(--nav-borde);
+    border-radius: 18px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    color: var(--nav-texto);
+}
+
+.hoja-mas__cabecera {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 8px 8px 16px;
+    background: rgba(8, 15, 30, 0.98);
+    border-bottom: 1px solid var(--nav-borde);
+}
+
+.hoja-mas__cabecera h2 {
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+}
+
+.hoja-mas__cerrar {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--nav-suave);
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.hoja-mas__cerrar:hover {
+    color: var(--nav-texto);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.hoja-mas__cerrar:focus-visible,
+.hoja-mas a:focus-visible,
+.hoja-mas button:focus-visible,
+.hoja-mas summary:focus-visible,
+.hoja-mas input:focus-visible,
+.hoja-mas select:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+.hoja-mas__contenido {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+}
+
+.hoja-mas__seccion {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.hoja-mas__seccion h3 {
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--nav-suave);
+}
+
+.hoja-mas__saludo {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--nav-texto);
+}
+
+.hoja-mas__boton,
+.hoja-mas #btn-admin,
+.hoja-mas #btn-cerrar-sesion {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--nav-borde);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--nav-texto);
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.hoja-mas #btn-admin {
+    display: none;
+    color: var(--nav-teal);
+    border-color: rgba(45, 212, 191, 0.35);
+    background: rgba(45, 212, 191, 0.12);
+}
+
+.hoja-mas #btn-admin.visible {
+    display: inline-flex;
+}
+
+.hoja-mas #btn-cerrar-sesion {
+    color: #ff8a82;
+    border-color: rgba(255, 65, 54, 0.35);
+    background: rgba(255, 65, 54, 0.12);
+}
+
+.hoja-mas .nota-ondas,
+.hoja-mas__nota {
+    font-size: 0.68rem;
+    line-height: 1.4;
+    color: var(--nav-suave);
+}
+
+.hoja-mas__demo {
+    border: 1px solid var(--nav-borde);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.025);
+    padding: 0 12px 12px;
+}
+
+.hoja-mas__demo > summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--nav-texto);
+    list-style: none;
+}
+
+.hoja-mas__demo > summary::-webkit-details-marker {
+    display: none;
+}
+
+.hoja-mas__demo > summary::before {
+    content: "▸";
+    color: var(--nav-suave);
+    transition: transform 0.18s ease;
+}
+
+.hoja-mas__demo[open] > summary::before {
+    transform: rotate(90deg);
+}
+
+.hoja-mas__demo-contenido {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+@media (max-width: 700px), (max-height: 520px) {
+    .hoja-mas {
+        left: 8px;
+        right: 8px;
+        bottom: calc(var(--barra-alto) + env(safe-area-inset-bottom, 0px) + 8px);
+        width: auto;
+        max-height: 72vh;
+        border-radius: 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hoja-mas__demo > summary::before {
+        transition: none;
+    }
+}
