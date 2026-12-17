@@ -139,19 +139,19 @@ test("se eliminaron el botón flotante ORION, el botón SAMI y la barra antigua 
     assert.doesNotMatch(noticias, /class="inferior"/);
 });
 
-test("el selector de ámbito vive fuera de Más y la leyenda Magnitud es plegable", () => {
-    for (const archivo of ["mapa-backend.html", "noticias.html"]) {
-        const html = leer(archivo);
-        assert.ok(html.indexOf('id="selector-ambito"') < html.indexOf('id="hoja-mas"'),
-            archivo + ": el selector no puede estar dentro de la hoja Más");
-    }
+test("el selector de ámbito vive solo en Noticias fuera de Más y la leyenda Magnitud es plegable", () => {
+    const noticias = leer("noticias.html");
+    assert.ok(noticias.indexOf('id="selector-ambito"') < noticias.indexOf('id="hoja-mas"'),
+        "noticias.html: el selector no puede estar dentro de la hoja Más");
+    assert.match(noticias, /#selector-ambito\s*\{/);
 
     const mapa = leer("mapa-backend.html");
+    assert.doesNotMatch(mapa, /selector-ambito/);
+    assert.doesNotMatch(mapa, /data-ambito=/);
     assert.match(mapa, /<details id="tarjeta-magnitud"/);
     assert.match(mapa, /<summary>[\s\S]*?Magnitud/);
-    assert.match(mapa, /#selector-ambito\s*\{[^}]*position:\s*fixed/);
-    assert.match(mapa, /#selector-ambito\s*\{[^}]*top:/);
-    assert.match(mapa, /#selector-ambito\s*\{[^}]*left:\s*50%/);
+    assert.match(mapa, /id="btn-mi-ubicacion"[\s\S]*?Usar mi ubicación/);
+    assert.match(mapa, /id="btn-fijar-clic"[\s\S]*?Fijar con clic/);
 
     const css = leer("assets/css/navbar.css");
     assert.match(css, /--z-mapa:\s*0/);

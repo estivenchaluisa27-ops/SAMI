@@ -18,16 +18,13 @@ export const ZOOM_PARAR_GIRO = 4;
 export const COLOR = { rojo: "#ff4136", naranja: "#ff9f1c", verde: "#2ecc71" };
 
 // ============================================================
-// ÁMBITO GEOGRÁFICO (Ecuador / Mundo)
+// ÁMBITO GEOGRÁFICO DE NOTICIAS (Ecuador / Mundo)
 // ============================================================
 // Mundo es el ámbito por defecto del producto; el backend conserva "mundo"
 // como valor por defecto para no romper integraciones antiguas.
 export const AMBITO_POR_DEFECTO = "mundo";
-export const CLAVE_AMBITO = "sami.ambito";
-
-// Límites solo para encuadrar la cámara del mapa; el filtro territorial
-// vive en el backend (AmbitoGeografico + poligono TerritorioEcuador).
-export const ENCUADRE_ECUADOR = { oeste: -81.2, sur: -5.1, este: -75.1, norte: 1.5 };
+// La persistencia del ámbito vive solo en Noticias; el mapa no la lee ni la escribe.
+export const CLAVE_AMBITO = "sami.noticias.ambito";
 
 export const TEXTO_SIN_SISMOS_ECUADOR =
     "USGS no registra sismos en Ecuador en la última semana. El IGEPN puede tener más información.";

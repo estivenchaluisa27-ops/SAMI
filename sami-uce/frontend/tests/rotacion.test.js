@@ -27,27 +27,24 @@ test("la rotación usa 3 grados por segundo y solo corre con zoom menor que 4", 
     assert.equal(debeRotar({ activa: true, zoom: 1.4, reducido: true }), false);
 });
 
-test("solo elegir Mundo o recargar reanuda la rotación detenida", () => {
+test("recargar reanuda la rotación y la interacción o el movimiento de cámara la detienen", () => {
     let activa = decidirRotacion(true, EVENTO_ROTACION.RECARGAR);
     assert.equal(activa, true);
 
     activa = decidirRotacion(activa, EVENTO_ROTACION.INTERACCION);
     assert.equal(activa, false);
     assert.equal(decidirRotacion(activa, EVENTO_ROTACION.INTERACCION), false);
-
-    activa = decidirRotacion(activa, EVENTO_ROTACION.ELEGIR_MUNDO);
-    assert.equal(activa, true);
-
-    activa = decidirRotacion(activa, EVENTO_ROTACION.ELEGIR_ECUADOR);
-    assert.equal(activa, false);
-    assert.equal(decidirRotacion(activa, EVENTO_ROTACION.ELEGIR_ECUADOR), false);
     assert.equal(decidirRotacion(activa, EVENTO_ROTACION.MOVER_CAMARA), false);
 
-    activa = decidirRotacion(activa, EVENTO_ROTACION.ELEGIR_MUNDO);
+    activa = decidirRotacion(activa, EVENTO_ROTACION.RECARGAR);
     assert.equal(activa, true);
     activa = decidirRotacion(activa, EVENTO_ROTACION.MOVER_CAMARA);
     assert.equal(activa, false);
     assert.equal(decidirRotacion(activa, EVENTO_ROTACION.RECARGAR), true);
+
+    // La rotación ya no depende del ámbito del mapa.
+    assert.equal("ELEGIR_MUNDO" in EVENTO_ROTACION, false);
+    assert.equal("ELEGIR_ECUADOR" in EVENTO_ROTACION, false);
 });
 
 test("la siguiente longitud avanza a grados por segundo y envuelve en -180..180", () => {
@@ -79,8 +76,9 @@ test("la rotación es independiente de FPS: mismo tiempo total, misma longitud",
     }
 });
 
-test("el mapa respeta reduced-motion y detiene el giro con interacción o movimiento de cámara", () => {
+test("el globo gira al abrir: el mapa inicia la rotación activa y la detiene con interacción o zoom", () => {
     const mapa = leer("assets/js/mapa.js");
+    assert.match(mapa, /let rotacionActiva = decidirRotacion\(true, EVENTO_ROTACION\.RECARGAR\);/);
     assert.match(mapa, /prefers-reduced-motion: reduce/);
     assert.match(mapa, /debeRotar\(\{ activa: rotacionActiva, zoom: mapa\.getZoom\(\), reducido: movimientoReducido \}\)/);
     assert.match(mapa, /siguienteLongitud\(c\.lng, dt, VELOCIDAD_GIRO\)/);
@@ -88,20 +86,22 @@ test("el mapa respeta reduced-motion y detiene el giro con interacción o movimi
     for (const evento of ["mousedown", "touchstart", "touchmove", "wheel", "dragstart", "click"]) {
         assert.match(mapa, new RegExp(`mapa\\.on\\("${evento}"`), "debe detener el giro en " + evento);
     }
-    assert.match(mapa, /reanudarGiro\(\)/);
-    assert.match(mapa, /EVENTO_ROTACION\.ELEGIR_ECUADOR/);
-    assert.match(mapa, /EVENTO_ROTACION\.ELEGIR_MUNDO/);
+    assert.match(mapa, /mapa\.on\("zoomstart"/);
+    assert.match(mapa, /detenerPorInteraccion/);
 });
 
-test("al cargar no se mueve la cámara a Ecuador; solo al elegir ámbito", () => {
+test("el mapa no mueve la cámara por ámbito ni lee su estado", () => {
+    const mapa = leer("assets/js/mapa.js");
     const main = leer("assets/js/main.js");
+
+    assert.doesNotMatch(mapa, /fitBounds|encuadrarAmbito|ENCUADRE_ECUADOR|ELEGIR_ECUADOR|ELEGIR_MUNDO/);
+    assert.doesNotMatch(mapa, /ambito\.js|leerAmbito|guardarAmbito|ambitoActual/);
+
     const inicioMotor = main.indexOf("motorListo() {");
     const finMotor = main.indexOf("},", inicioMotor);
     const bloqueMotor = main.slice(inicioMotor, finMotor);
+    assert.doesNotMatch(bloqueMotor, /fitBounds|easeTo|encuadrarAmbito|ambitoActual/);
 
-    assert.doesNotMatch(bloqueMotor, /encuadrarAmbito/);
-
-    const cambiar = main.slice(main.indexOf("function cambiarAmbito"), main.indexOf("function configurarSelectorAmbito"));
-    assert.match(cambiar, /uiMapa\.encuadrarAmbito\(ambitoActual\)/);
-    assert.match(cambiar, /guardarAmbito\(nuevo\)/);
+    assert.doesNotMatch(main, /encuadrarAmbito|leerAmbito|guardarAmbito|ambitoActual|cambiarAmbito|configurarSelectorAmbito/);
+    assert.match(main, /obtenerSismos\(\{ ambito: "mundo" \}\)/);
 });

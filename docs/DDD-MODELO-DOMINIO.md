@@ -78,7 +78,7 @@ El lenguaje ubicuo es el vocabulario del negocio, no una lista de clases. Para q
 | Monitoreo Sísmico | Backend | `sami-sismos` · :8081 | `Sismo` y sus objetos de valor | Tabla `sismos` |
 | Identidad y Accesos | Backend | `sami-usuarios` · :8082 | `Usuario` y sus objetos de valor | Tabla `usuarios` |
 | Asistente | Backend | `sami-orion` · :8085 | `ConsultaSismos`, `TurnoChat`, `RespuestaOrion` | Sin persistencia de conversaciones |
-| Lectura y Riesgo | Presentación | `frontend` · :5500 | Modelo de vista (JS) | `localStorage` para el JWT y `sami.ambito` |
+| Lectura y Riesgo | Presentación | `frontend` · :5500 | Modelo de vista (JS) | `localStorage` para el JWT y `sami.noticias.ambito` |
 
 ### 3.2 Relaciones
 

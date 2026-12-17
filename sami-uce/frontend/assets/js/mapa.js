@@ -6,7 +6,7 @@ import {
     OPACIDAD_RECIENTE, OPACIDAD_DIA, OPACIDAD_PASADO,
     OPACIDAD_STROKE_RECIENTE, OPACIDAD_STROKE_DIA, OPACIDAD_STROKE_PASADO,
     OPACIDAD_HALO_RECIENTE, OPACIDAD_HALO_DIA, OPACIDAD_HALO_PASADO,
-    COLOR_MMI, ENCUADRE_ECUADOR
+    COLOR_MMI
 } from "./config.js";
 import { fijarManual } from "./usuario.js";
 import {
@@ -290,31 +290,7 @@ export function iniciar(contenedorId, hooks) {
     function detenerGiro(evento = EVENTO_ROTACION.MOVER_CAMARA) {
         rotacionActiva = decidirRotacion(rotacionActiva, evento);
     }
-    function reanudarGiro() {
-        rotacionActiva = decidirRotacion(rotacionActiva, EVENTO_ROTACION.ELEGIR_MUNDO);
-    }
     function fuenteLista(id) { return mapa.getSource ? mapa.getSource(id) : null; }
-
-    // (Ámbito) Solo al elegir un ámbito se mueve la cámara: Ecuador encuadra
-    // el país y detiene el giro; Mundo vuelve a la vista global y lo reanuda.
-    // Al cargar no se llama aquí: el globo aparece completo y girando.
-    function encuadrarAmbito(ambito) {
-        if (ambito === "ecuador") {
-            detenerGiro(EVENTO_ROTACION.ELEGIR_ECUADOR);
-            mapa.fitBounds(
-                [[ENCUADRE_ECUADOR.oeste, ENCUADRE_ECUADOR.sur],
-                 [ENCUADRE_ECUADOR.este, ENCUADRE_ECUADOR.norte]],
-                { padding: 40, maxZoom: 7, duration: duracion(1200) }
-            );
-        } else {
-            mapa.easeTo({
-                center: [-78.5, -1.5],
-                zoom: esMovil() ? 1.1 : 1.4,
-                duration: duracion(1200)
-            });
-            reanudarGiro();
-        }
-    }
 
     function masCercano(fs, punto) {
         let mejor = fs[0], mejorDist = Infinity;
@@ -411,7 +387,7 @@ export function iniciar(contenedorId, hooks) {
         })(performance.now());
 
         // Cualquier interacción del usuario o movimiento de cámara detiene el
-        // giro de forma permanente; solo elegir Mundo lo reanuda.
+        // giro de forma permanente hasta recargar la página.
         const detenerPorInteraccion = () => detenerGiro(EVENTO_ROTACION.INTERACCION);
         mapa.on("mousedown", detenerPorInteraccion);
         mapa.on("touchstart", detenerPorInteraccion);
@@ -432,5 +408,5 @@ export function iniciar(contenedorId, hooks) {
         hooks.cargarSismos(mapa);
     });
 
-    return { mapa, cerrarTarjeta, setOndas, setAlcance, setUsuario, setUsuarioAlerta, activarModoFijarClic, encuadrarAmbito };
+    return { mapa, cerrarTarjeta, setOndas, setAlcance, setUsuario, setUsuarioAlerta, activarModoFijarClic };
 }

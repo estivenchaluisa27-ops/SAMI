@@ -25,3 +25,12 @@ export function riesgoReplicas(magnitud, tiempoMs, ahoraMs = Date.now()) {
     if (magnitud >= 6) return "medio";
     return "bajo";
 }
+
+/** Conteo por clase de magnitud; siempre devuelve las tres claves. */
+export function contarPorClase(sismos) {
+    const conteo = { rojo: 0, naranja: 0, verde: 0 };
+    for (const sismo of Array.isArray(sismos) ? sismos : []) {
+        if (sismo && sismo.clase in conteo) conteo[sismo.clase]++;
+    }
+    return conteo;
+}

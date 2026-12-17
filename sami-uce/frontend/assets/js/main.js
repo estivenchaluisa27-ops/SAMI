@@ -1,14 +1,13 @@
 // =====================================================
 // PUNTO DE ENTRADA: sesión (JWT) + orquestación
 // =====================================================
-import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO, TEXTO_SIN_SISMOS_ECUADOR, TEXTO_SIN_SISMOS_MUNDO } from "./config.js";
+import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO, TEXTO_SIN_SISMOS_MUNDO } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
-import { contarPorClase, etiquetaAmbito, guardarAmbito, leerAmbito } from "./ambito.js";
 import { iniciarNavbar } from "./navbar.js";
 import { MENSAJE_SESION_EXPIRADA, limpiarSesion, tokenVigente } from "./session.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
 import { mostrarError, ocultarDetalle as ocultarDetallePanel, mostrarDetalle as mostrarDetallePanel, actualizarEtaDetalle, configurarControlesUbicacion, setBotonFijarClic, setLeyendaVisible, configurarSimulador, mostrarResultadosSim, actualizarEtaSim, limpiarResultadosSim, setSimActivo, setBotonFijarEpicentro, toast } from "./paneles.js";
-import { bucketAntiguedad } from "./semaphore.js";
+import { bucketAntiguedad, contarPorClase } from "./semaphore.js";
 import { distanciaKm, estadoOnda, anillosGeoJSON, ondaRelevante } from "./waves.js";
 import { anillosAlcanceGeoJSON, radiosDeAlcance, mmiEnUsuario } from "./alcance.js";
 import { obtenerUbicacion, leerUbicacionGuardada } from "./usuario.js";
@@ -31,8 +30,7 @@ iniciarNavbar({ pagina: "mapa" });
 // =====================================================
 // M4: ONDAS, UBICACIÓN DEL USUARIO Y MODO DEMO
 // =====================================================
-let sismosActuales = [];      // últimos sismos cargados (fuente real)
-let ambitoActual = leerAmbito(); // "mundo" (por defecto) | "ecuador"
+let sismosActuales = [];      // últimos sismos cargados (fuente real, siempre del mundo)
 let ubicacion = null;         // {lng, lat, fuente} o null
 let eventoDemo = null;        // evento sintético {id:'demo', ...} o null
 let eventoSeleccionado = null; // sismo abierto en la tarjeta de detalle (M5: ETA por tick)
@@ -223,46 +221,15 @@ function obtenerAlcance() {
 let numAnillos = 0;
 
 // =====================================================
-// ÁMBITO GEOGRÁFICO: Ecuador / Mundo
-// =====================================================
-function pintarSelectorAmbito() {
-    for (const boton of document.querySelectorAll("#selector-ambito [data-ambito]")) {
-        const activo = boton.dataset.ambito === ambitoActual;
-        boton.setAttribute("aria-pressed", String(activo));
-    }
-}
-
-function cambiarAmbito(nuevo) {
-    if (nuevo !== "ecuador" && nuevo !== "mundo") return;
-    if (nuevo === ambitoActual) {
-        // Volver a pulsar el ámbito activo también reencuadra: Ecuador sin
-        // rotar o Mundo en la vista global reanudando el giro.
-        if (uiMapa) uiMapa.encuadrarAmbito(ambitoActual);
-        return;
-    }
-    ambitoActual = guardarAmbito(nuevo);
-    pintarSelectorAmbito();
-    if (uiMapa) uiMapa.encuadrarAmbito(ambitoActual);
-    if (uiMapa) cargarSismos(uiMapa.mapa);
-    toast("Ámbito: " + etiquetaAmbito(ambitoActual) + ".");
-}
-
-function configurarSelectorAmbito() {
-    for (const boton of document.querySelectorAll("#selector-ambito [data-ambito]")) {
-        boton.addEventListener("click", () => cambiarAmbito(boton.dataset.ambito));
-    }
-    pintarSelectorAmbito();
-}
-
-// =====================================================
 // ORQUESTACIÓN: mapa + datos
 // =====================================================
 // ORION vive en su propia pantalla (orion.html); el mapa ya no lo contiene.
+// El mapa muestra siempre todos los sismos del mundo (sin selector de ámbito).
 try {
     const ui = iniciarMapa("globo", {
         motorListo() {
             // No se mueve la cámara al cargar: el globo aparece completo y
-            // girando; solo elegir Ecuador mueve la cámara al país.
+            // girando; se detiene de forma permanente con la interacción o el zoom.
             document.getElementById("estado").textContent = "Motor listo. Cargando sismos...";
         },
         cargarSismos: arrancarCarga,
@@ -301,7 +268,6 @@ try {
     });
 
     uiMapa = ui;
-    configurarSelectorAmbito();
     // (M4) Restaurar ubicación persistida al arrancar (sin pedir permiso GPS;
     // el permiso solo se pide desde el botón "Usar mi ubicación").
     const guardada = leerUbicacionGuardada();
@@ -333,9 +299,7 @@ try {
         demo: activarDemo,
         ondas: obtenerEstado,
         simular: activarSimulacion,
-        alcance: obtenerAlcance,
-        ambito: () => ambitoActual,
-        cambiarAmbito
+        alcance: obtenerAlcance
     };
 } catch (e) {
     console.error(e);
@@ -344,22 +308,15 @@ try {
 
 async function cargarSismos(mapa) {
     const estado = document.getElementById("estado");
-    const ambitoConsulta = ambitoActual;
     try {
-        const { sismos, fuente, ambito } = await obtenerSismos({ ambito: ambitoConsulta });
-        // Si el usuario cambió de ámbito mientras llegaba la respuesta, no se
-        // pisa el estado con datos del ámbito anterior.
-        if (ambito !== ambitoActual) return;
+        const { sismos, fuente } = await obtenerSismos({ ambito: "mundo" });
         sismosActuales = sismos; // (M4) disponible para el tick de ondas
 
         if (sismos.length === 0) {
-            estado.textContent = ambito === "ecuador"
-                ? TEXTO_SIN_SISMOS_ECUADOR
-                : TEXTO_SIN_SISMOS_MUNDO;
+            estado.textContent = TEXTO_SIN_SISMOS_MUNDO;
         } else {
             const hora = new Date().toLocaleTimeString("es-EC", { timeZone: "America/Guayaquil" });
-            estado.textContent = sismos.length + " sismos de " + etiquetaAmbito(ambito)
-                + " cargados. Actualizado a las " + hora + ". Fuente: " + fuente + ".";
+            estado.textContent = sismos.length + " sismos del mundo cargados. Actualizado a las " + hora + ". Fuente: " + fuente + ".";
         }
 
         // Conteo por clase de MAGNITUD (M2: rojo/naranja/verde ya vienen de sismos-source)

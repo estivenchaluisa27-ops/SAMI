@@ -1,18 +1,18 @@
 // =====================================================
 // FUENTE DE DATOS: backend primero (filtra por ámbito), USGS de respaldo
 // =====================================================
-import { URL_API, URL_USGS } from "./config.js";
-import { leerAmbito } from "./ambito.js";
+import { URL_API, URL_USGS, AMBITO_POR_DEFECTO } from "./config.js";
 import { clasePorMagnitud } from "./semaphore.js";
 import { manejarNoAutorizado } from "./session.js";
 
 // Devuelve { sismos: [...], fuente: "nuestro servidor (MS1)" | "USGS directo", ambito }.
 // La lista del backend se devuelve tal cual: el frontend no vuelve a decidir
 // qué sismo pertenece a Ecuador (una sola fuente de verdad, mapa y Noticias).
+// Sin ámbito explícito se consulta Mundo; este módulo no lee estado de ámbito.
 export async function obtenerSismos(opciones = {}) {
-    const ambito = opciones.ambito === "mundo" || opciones.ambito === "ecuador"
+    const ambito = opciones.ambito === "ecuador" || opciones.ambito === "mundo"
         ? opciones.ambito
-        : leerAmbito();
+        : AMBITO_POR_DEFECTO;
     const limite = Number(opciones.limite);
 
     try {

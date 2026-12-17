@@ -3,13 +3,11 @@
 // =====================================================
 // La rotación corre a grados por segundo constantes, no por fotograma:
 // el bucle del mapa solo aporta el tiempo transcurrido. Arrastrar, tocar,
-// hacer zoom, mover la cámara o elegir Ecuador la detienen de forma
-// permanente hasta recargar o volver a elegir Mundo.
+// hacer zoom o mover la cámara la detienen de forma permanente hasta
+// recargar la página.
 import { VELOCIDAD_GIRO, ZOOM_PARAR_GIRO } from "./config.js";
 
 export const EVENTO_ROTACION = Object.freeze({
-    ELEGIR_MUNDO: "elegir-mundo",
-    ELEGIR_ECUADOR: "elegir-ecuador",
     INTERACCION: "interaccion",
     MOVER_CAMARA: "mover-camara",
     RECARGAR: "recargar"
@@ -17,15 +15,14 @@ export const EVENTO_ROTACION = Object.freeze({
 
 /**
  * Devuelve si la rotación queda activa tras un evento.
- * Solo elegir Mundo (o recargar la página) la reanuda; cualquier interacción,
- * movimiento de cámara o elegir Ecuador la detiene de forma permanente.
+ * Solo recargar la página la reanuda; cualquier interacción o movimiento
+ * de cámara la detiene de forma permanente.
  */
 export function decidirRotacion(activa, evento) {
-    if (evento === EVENTO_ROTACION.ELEGIR_MUNDO || evento === EVENTO_ROTACION.RECARGAR) {
+    if (evento === EVENTO_ROTACION.RECARGAR) {
         return true;
     }
-    if (evento === EVENTO_ROTACION.ELEGIR_ECUADOR
-        || evento === EVENTO_ROTACION.INTERACCION
+    if (evento === EVENTO_ROTACION.INTERACCION
         || evento === EVENTO_ROTACION.MOVER_CAMARA) {
         return false;
     }

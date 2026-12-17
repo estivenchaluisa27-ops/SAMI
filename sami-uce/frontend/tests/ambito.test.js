@@ -5,12 +5,12 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import {
-    contarPorClase,
     esAmbito,
     etiquetaAmbito,
     guardarAmbito,
     leerAmbito
 } from "../assets/js/ambito.js";
+import { contarPorClase } from "../assets/js/semaphore.js";
 import { AMBITO_POR_DEFECTO, CLAVE_AMBITO, TEXTO_SIN_SISMOS_ECUADOR } from "../assets/js/config.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -37,15 +37,15 @@ function conAlmacenamiento(almacen, fn) {
     }
 }
 
-test("el ámbito por defecto es Mundo y se persiste en sami.ambito", () => {
+test("el ámbito por defecto es Mundo y se persiste en sami.noticias.ambito", () => {
     assert.equal(AMBITO_POR_DEFECTO, "mundo");
-    assert.equal(CLAVE_AMBITO, "sami.ambito");
+    assert.equal(CLAVE_AMBITO, "sami.noticias.ambito");
 
     const almacen = memoriaLocal();
     conAlmacenamiento(almacen, () => {
         assert.equal(leerAmbito(), "mundo");
         assert.equal(guardarAmbito("ecuador"), "ecuador");
-        assert.equal(almacen.datos.get("sami.ambito"), "ecuador");
+        assert.equal(almacen.datos.get("sami.noticias.ambito"), "ecuador");
         assert.equal(leerAmbito(), "ecuador");
         assert.equal(guardarAmbito("mundo"), "mundo");
         assert.equal(leerAmbito(), "mundo");
@@ -103,19 +103,39 @@ test("el frontend no decide Ecuador: no hay filtro geográfico ni cajas locales"
     }
 });
 
-test("mapa y noticias ofrecen selector Ecuador/Mundo con Mundo inicial", () => {
-    for (const archivo of ["mapa-backend.html", "noticias.html"]) {
-        const html = leer(archivo);
-        assert.match(html, /id="selector-ambito"/, archivo + " debe tener selector de ámbito");
-        assert.match(html, /data-ambito="ecuador"[^>]*aria-pressed="false"/, archivo);
-        assert.match(html, /data-ambito="mundo"[^>]*aria-pressed="true"/, archivo);
+test("solo Noticias ofrece el selector Ecuador/Mundo y persiste su ámbito", () => {
+    const noticias = leer("noticias.html");
+    assert.match(noticias, /id="selector-ambito"/);
+    assert.match(noticias, /data-ambito="ecuador"[^>]*aria-pressed="false"/);
+    assert.match(noticias, /data-ambito="mundo"[^>]*aria-pressed="true"/);
+    assert.match(noticias, /from "\.\/assets\/js\/ambito\.js"/);
+    assert.match(noticias, /from "\.\/assets\/js\/sismos-source\.js"/);
+    assert.match(noticias, /obtenerSismos\(\{ ambito: ambitoConsulta \}\)/);
+    assert.match(noticias, /guardarAmbito\(nuevo\)/);
+
+    const mapa = leer("mapa-backend.html");
+    assert.doesNotMatch(mapa, /selector-ambito/);
+    assert.doesNotMatch(mapa, /data-ambito=/);
+
+    for (const archivo of ["mapa-backend.html", "orion.html"]) {
+        assert.doesNotMatch(leer(archivo), /assets\/js\/ambito\.js/, archivo + " no debe usar el estado de ámbito");
+    }
+});
+
+test("el mapa no importa ni usa el estado del ámbito y consulta siempre Mundo", () => {
+    for (const archivo of ["assets/js/main.js", "assets/js/mapa.js", "assets/js/sismos-source.js"]) {
+        const codigo = leer(archivo);
+        assert.doesNotMatch(codigo, /ambito\.js|leerAmbito|guardarAmbito|CLAVE_AMBITO|ambitoActual|encuadrarAmbito|cambiarAmbito/, archivo);
     }
 
     const main = leer("assets/js/main.js");
-    const noticias = leer("noticias.html");
-    assert.match(main, /from "\.\/sismos-source\.js"/);
-    assert.match(main, /obtenerSismos\(\{ ambito: ambitoConsulta \}\)/);
-    assert.match(noticias, /from "\.\/assets\/js\/sismos-source\.js"/);
-    assert.match(noticias, /obtenerSismos\(\{ ambito: ambitoConsulta \}\)/);
-    assert.match(leer("noticias.html"), /data-pestana="orion"\s+href="orion\.html"/);
+    assert.match(main, /obtenerSismos\(\{ ambito: "mundo" \}\)/);
+    assert.doesNotMatch(main, /window\.__sami\.ambito/);
+    assert.doesNotMatch(main, /id="selector-ambito"/);
+
+    // La clave nueva no debe quedar escrita a mano en páginas ni módulos fuera de config/ambito.
+    for (const archivo of ["mapa-backend.html", "noticias.html", "orion.html", "assets/js/main.js",
+        "assets/js/mapa.js", "assets/js/sismos-source.js", "assets/js/orion-chat.js", "assets/js/rotacion.js"]) {
+        assert.doesNotMatch(leer(archivo), /sami\.ambito|sami\.noticias\.ambito/, archivo + " no debe fijar la clave de ámbito");
+    }
 });

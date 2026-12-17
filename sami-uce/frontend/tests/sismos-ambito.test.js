@@ -122,21 +122,33 @@ test("si el backend falla en Mundo, el respaldo USGS devuelve todos los eventos"
     assert.match(llamadas[1], /earthquake\.usgs\.gov/);
 });
 
-test("sin ámbito explícito se usa el persistido (Mundo por defecto)", async () => {
+test("sin ámbito explícito se consulta Mundo y no se lee el ámbito de Noticias", async () => {
     let urlLlamada = null;
+    const previo = globalThis.localStorage;
+    const datos = new Map([["sami.noticias.ambito", "ecuador"]]);
+    globalThis.localStorage = {
+        getItem: clave => (datos.has(clave) ? datos.get(clave) : null),
+        setItem: (clave, valor) => datos.set(clave, String(valor))
+    };
 
-    await conFetch(async url => {
-        urlLlamada = String(url);
-        return respuestaJson({ sismos: [] });
-    }, async () => {
-        await obtenerSismos();
-    });
+    try {
+        await conFetch(async url => {
+            urlLlamada = String(url);
+            return respuestaJson({ sismos: [] });
+        }, async () => {
+            await obtenerSismos();
+        });
+    } finally {
+        if (previo === undefined) delete globalThis.localStorage;
+        else globalThis.localStorage = previo;
+    }
 
-    assert.match(urlLlamada, /ambito=mundo/);
-    assert.doesNotMatch(urlLlamada, /limite=/);
+    const url = new URL(urlLlamada);
+    assert.equal(url.searchParams.get("ambito"), "mundo");
+    assert.equal(url.searchParams.has("limite"), false);
 });
 
-test("carga inicial y cambio de ámbito consultan la misma fuente con el ámbito pedido", async () => {
+test("Noticias filtra por ámbito: Ecuador recibe solo sismos de Ecuador y Mundo todos", async () => {
     const llamadas = [];
 
     await conFetch(async url => {

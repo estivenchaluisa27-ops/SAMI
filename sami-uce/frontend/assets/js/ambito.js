@@ -37,12 +37,3 @@ export function guardarAmbito(valor) {
 export function etiquetaAmbito(ambito) {
     return ambito === "mundo" ? "Mundo" : "Ecuador";
 }
-
-/** Conteo por clase de magnitud; siempre devuelve las tres claves. */
-export function contarPorClase(sismos) {
-    const conteo = { rojo: 0, naranja: 0, verde: 0 };
-    for (const sismo of Array.isArray(sismos) ? sismos : []) {
-        if (sismo && sismo.clase in conteo) conteo[sismo.clase]++;
-    }
-    return conteo;
-}
