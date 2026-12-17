@@ -15,16 +15,17 @@ import { VELOCIDAD_GIRO, ZOOM_PARAR_GIRO } from "../assets/js/config.js";
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = archivo => readFileSync(join(raiz, archivo), "utf8");
 
-test("la rotación usa 3 grados por segundo y solo corre con zoom menor que 4", () => {
+test("la rotación usa 3 grados por segundo, solo corre con zoom menor que 4 y no depende de prefers-reduced-motion", () => {
     assert.equal(VELOCIDAD_GIRO, 3);
     assert.equal(ZOOM_PARAR_GIRO, 4);
 
-    assert.equal(debeRotar({ activa: true, zoom: 1.4, reducido: false }), true);
-    assert.equal(debeRotar({ activa: true, zoom: 3.99, reducido: false }), true);
-    assert.equal(debeRotar({ activa: true, zoom: 4, reducido: false }), false);
-    assert.equal(debeRotar({ activa: true, zoom: 6, reducido: false }), false);
-    assert.equal(debeRotar({ activa: false, zoom: 1.4, reducido: false }), false);
-    assert.equal(debeRotar({ activa: true, zoom: 1.4, reducido: true }), false);
+    assert.equal(debeRotar({ activa: true, zoom: 1.4 }), true);
+    assert.equal(debeRotar({ activa: true, zoom: 3.99 }), true);
+    assert.equal(debeRotar({ activa: true, zoom: 4 }), false);
+    assert.equal(debeRotar({ activa: true, zoom: 6 }), false);
+    assert.equal(debeRotar({ activa: false, zoom: 1.4 }), false);
+    assert.equal(debeRotar({ activa: true, zoom: 1.4, reducido: true }), true,
+        "el giro del globo no se desactiva por reducción de movimiento");
 });
 
 test("recargar reanuda la rotación y la interacción o el movimiento de cámara la detienen", () => {
@@ -79,8 +80,8 @@ test("la rotación es independiente de FPS: mismo tiempo total, misma longitud",
 test("el globo gira al abrir: el mapa inicia la rotación activa y la detiene con interacción o zoom", () => {
     const mapa = leer("assets/js/mapa.js");
     assert.match(mapa, /let rotacionActiva = decidirRotacion\(true, EVENTO_ROTACION\.RECARGAR\);/);
-    assert.match(mapa, /prefers-reduced-motion: reduce/);
-    assert.match(mapa, /debeRotar\(\{ activa: rotacionActiva, zoom: mapa\.getZoom\(\), reducido: movimientoReducido \}\)/);
+    assert.match(mapa, /debeRotar\(\{ activa: rotacionActiva, zoom: mapa\.getZoom\(\) \}\)/);
+    assert.doesNotMatch(mapa, /debeRotar\([^)]*reducido/, "prefers-reduced-motion no debe detener el giro");
     assert.match(mapa, /siguienteLongitud\(c\.lng, dt, VELOCIDAD_GIRO\)/);
     assert.doesNotMatch(mapa, /Math\.min\(0\.1/);
     for (const evento of ["mousedown", "touchstart", "touchmove", "wheel", "dragstart", "click"]) {

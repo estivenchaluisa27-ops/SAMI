@@ -129,7 +129,7 @@ Prioridad MoSCoW. Fase = F1-F7 del Plan Maestro (ajustadas); Sprint = propuesta 
 | RF-0205 | Clic (tolerancia táctil ±12 px) abre ficha del evento con anillo de selección | Must | F1 | Prueba manual en móvil y escritorio |
 | RF-0206 | Geolocalización del usuario (Web Geolocation API, solo con permiso) + distancia al sismo más cercano | Must | F1 | Con permiso: marcador "mi ubicación" y distancia en km |
 | RF-0207 | Filtros: fecha (desde/hasta) y magnitud mínima; fuente cuando el adapter IGEPN esté activo | Must | F1 | Filtros se reflejan en mapa y contadores |
-| RF-0208 | Giro automático del globo que se detiene al interactuar; opción "reducir movimiento" respetada | Should | F1 | `prefers-reduced-motion` desactiva giro y pulsos |
+| RF-0208 | Giro automático del globo que se detiene al interactuar o hacer zoom; `prefers-reduced-motion` acorta las transiciones de cámara pero no desactiva el giro | Should | F1 | El globo gira al abrir con movimiento reducido activo y se detiene con interacción o zoom |
 | RF-0209 | Modo rendimiento móvil: si el globo degrada FPS en gama media, cambiar a proyección mercator automáticamente u ofrecerla | Should | F1 | Medición en dispositivo real; registro de la decisión |
 | RF-0210 | Actualización sin recargar (SSE/WebSocket) para eventos nuevos | Should | F1/S3 | Evento nuevo aparece sin refresco manual |
 

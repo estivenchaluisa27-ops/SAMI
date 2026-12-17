@@ -379,7 +379,7 @@ export function iniciar(contenedorId, hooks) {
             requestAnimationFrame(bucle);
             const dt = Math.max(0, (ahora - ultimo) / 1000);
             ultimo = ahora;
-            if (debeRotar({ activa: rotacionActiva, zoom: mapa.getZoom(), reducido: movimientoReducido })) {
+            if (debeRotar({ activa: rotacionActiva, zoom: mapa.getZoom() })) {
                 const c = mapa.getCenter();
                 const lng = siguienteLongitud(c.lng, dt, VELOCIDAD_GIRO);
                 mapa.setCenter([lng, c.lat]);

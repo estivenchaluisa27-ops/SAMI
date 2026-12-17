@@ -30,12 +30,12 @@ export function decidirRotacion(activa, evento) {
 }
 
 /**
- * Decide si toca rotar en este fotograma: rotación activa, zoom menor que 4
- * y sin preferencia de movimiento reducido.
+ * Decide si toca rotar en este fotograma: rotación activa y zoom menor que 4.
+ * El giro ambiental del globo no se desactiva por prefers-reduced-motion;
+ * esa preferencia solo acorta las transiciones de cámara.
  */
-export function debeRotar({ activa = false, zoom = 0, reducido = false } = {}) {
+export function debeRotar({ activa = false, zoom = 0 } = {}) {
     return Boolean(activa)
-        && !reducido
         && Number.isFinite(zoom)
         && zoom < ZOOM_PARAR_GIRO;
 }
