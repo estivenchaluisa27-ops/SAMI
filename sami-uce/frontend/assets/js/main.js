@@ -4,7 +4,6 @@
 import { REFRESCO_MS, TICK_ONDAS_MS, V_S_KMS, DEMO_ARRIBA_S, DEMO_DISTANCIA_GRADOS, DEMO_RUMBO_GRADOS, ANILLO_SUPERAR_KMS, MAG_MAX_ALLEN, SIM_MAG_DEFECTO, SIM_PROF_DEFECTO, TEXTO_SIN_SISMOS_ECUADOR, TEXTO_SIN_SISMOS_MUNDO } from "./config.js";
 import { obtenerSismos } from "./sismos-source.js";
 import { contarPorClase, etiquetaAmbito, guardarAmbito, leerAmbito } from "./ambito.js";
-import { iniciarOrion } from "./orion.js";
 import { iniciarNavbar } from "./navbar.js";
 import { MENSAJE_SESION_EXPIRADA, limpiarSesion, tokenVigente } from "./session.js";
 import { iniciar as iniciarMapa } from "./mapa.js";
@@ -258,13 +257,7 @@ function configurarSelectorAmbito() {
 // =====================================================
 // ORQUESTACIÓN: mapa + datos
 // =====================================================
-// ORION se inicia aparte: si el motor 3D falla, el chat sigue disponible.
-try {
-    iniciarOrion();
-} catch (e) {
-    console.error("No se pudo iniciar ORION:", e);
-}
-
+// ORION vive en su propia pantalla (orion.html); el mapa ya no lo contiene.
 try {
     const ui = iniciarMapa("globo", {
         motorListo() {

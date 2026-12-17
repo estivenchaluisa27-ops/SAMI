@@ -2,14 +2,15 @@
 // ORION: chat del asistente (datos en vivo + IA con respaldo)
 // =====================================================
 // El servidor no guarda conversaciones: el navegador conserva como máximo
-// MAX_TURNOS mensajes y los reenvía como contexto. La clave del proveedor de
-// IA vive solo en sami-orion; aquí nunca se maneja.
+// MAX_TURNOS mensajes por pestaña (sessionStorage) y los reenvía como contexto.
+// La clave del proveedor de IA vive solo en sami-orion; aquí nunca se maneja.
+// Esta pantalla (orion.html) no conoce el mapa ni el ámbito de Noticias.
 import { URL_API_ORION } from "./config.js";
-import { leerAmbito } from "./ambito.js";
 import { manejarNoAutorizado } from "./session.js";
 
 export const MAX_MENSAJE = 500;
 export const MAX_TURNOS = 6;
+export const CLAVE_CONVERSACION = "sami.orion.conversacion";
 export const SUGERENCIAS = [
     "Último sismo en Ecuador",
     "Tres últimos sismos en Ecuador",
@@ -69,8 +70,10 @@ export function recortarHistorial(historial) {
 /**
  * Cuerpo exacto de POST /api/orion/chat. El mensaje actual no va dentro del
  * historial: el servidor lo recibe aparte y añade el contexto sísmico.
+ * ORION no lee el ámbito de Noticias: usa Mundo por defecto y el backend
+ * detecta en la pregunta si se habla de Ecuador o del mundo.
  */
-export function construirPeticion({ mensaje, historial = [], ambito = leerAmbito() }) {
+export function construirPeticion({ mensaje, historial = [], ambito = "mundo" }) {
     return {
         mensaje: String(mensaje ?? "").trim(),
         historial: recortarHistorial(historial),
@@ -100,9 +103,50 @@ export function textoModo(modo) {
     return modo === "ia" ? "IA" : "Datos en vivo";
 }
 
-/** El hash #orion es la única señal de navegación que abre el chat. */
-export function esHashOrion(hash) {
-    return String(hash ?? "") === "#orion";
+// =====================================================
+// CONVERSACIÓN EN sessionStorage (por pestaña, nunca en el servidor)
+// =====================================================
+function normalizarTurnoGuardado(turno) {
+    if (!turno || (turno.rol !== "usuario" && turno.rol !== "asistente")) return null;
+    const contenido = String(turno.contenido ?? "").trim().slice(0, MAX_MENSAJE);
+    if (!contenido) return null;
+    const limpio = { rol: turno.rol, contenido };
+    if (turno.rol === "asistente") {
+        const fuentes = Array.isArray(turno.fuentes)
+            ? turno.fuentes.filter(f => typeof f === "string" && f.trim()).map(f => f.trim())
+            : [];
+        if (fuentes.length) limpio.fuentes = fuentes;
+        if (typeof turno.aviso === "string" && turno.aviso.trim()) limpio.aviso = turno.aviso.trim();
+        if (turno.modo === "ia" || turno.modo === "datos") limpio.modo = turno.modo;
+    }
+    return limpio;
+}
+
+/** Lee las últimas conversaciones guardadas en la pestaña (máximo MAX_TURNOS). */
+export function leerConversacion(almacen = globalThis.sessionStorage) {
+    try {
+        const bruto = almacen?.getItem?.(CLAVE_CONVERSACION);
+        if (!bruto) return [];
+        const lista = JSON.parse(bruto);
+        if (!Array.isArray(lista)) return [];
+        return lista.map(normalizarTurnoGuardado).filter(Boolean).slice(-MAX_TURNOS);
+    } catch (e) {
+        return [];
+    }
+}
+
+/** Guarda la conversación acotada a MAX_TURNOS; si el almacenamiento falla, sigue en memoria. */
+export function guardarConversacion(turnos, almacen = globalThis.sessionStorage) {
+    const limpios = (Array.isArray(turnos) ? turnos : [])
+        .map(normalizarTurnoGuardado)
+        .filter(Boolean)
+        .slice(-MAX_TURNOS);
+    try {
+        almacen?.setItem?.(CLAVE_CONVERSACION, JSON.stringify(limpios));
+    } catch (e) {
+        // sessionStorage no disponible: la conversación vive solo en esta carga.
+    }
+    return limpios;
 }
 
 // =====================================================
@@ -158,99 +202,33 @@ export function pintarEscribiendo(elemento, visible) {
 }
 
 // =====================================================
-// CABLEADO DEL PANEL
+// PANTALLA ORION (orion.html)
 // =====================================================
-export function iniciarOrion(opciones = {}) {
+export function iniciarChatOrion(opciones = {}) {
     const doc = opciones.documento || globalThis.document;
-    const panel = doc.getElementById("orion");
-    if (!panel) return null;
-
-    const ventana = opciones.ventana || globalThis.window || globalThis;
-    const botonAbrir = doc.getElementById("btn-orion");
-    const botonCerrar = doc.getElementById("orion-cerrar");
     const mensajes = doc.getElementById("orion-mensajes");
+    const formulario = doc.getElementById("orion-form");
+    if (!mensajes || !formulario) return null;
+
     const escribiendo = doc.getElementById("orion-escribiendo");
     const errorEl = doc.getElementById("orion-error");
-    const formulario = doc.getElementById("orion-form");
     const entrada = doc.getElementById("orion-entrada");
     const enviarBtn = doc.getElementById("orion-enviar");
     const modoEl = doc.getElementById("orion-modo");
+    const almacen = opciones.almacen ?? globalThis.sessionStorage ?? null;
 
     const estado = {
-        abierto: false,
         enviando: false,
         historial: [],
-        ultimaPregunta: null
+        ultimaPregunta: null,
+        conversacion: []
     };
 
     const fetchFn = opciones.fetch || globalThis.fetch;
     const timeoutMs = Number(opciones.timeoutMs) > 0 ? Number(opciones.timeoutMs) : 25000;
 
-    function hashActual() {
-        const hash = ventana?.location?.hash;
-        return typeof hash === "string" ? hash : "";
-    }
-
-    function quitarHashSinRecargar() {
-        const loc = ventana?.location;
-        if (!loc || !esHashOrion(loc.hash)) return;
-        const ruta = String(loc.pathname || "") + String(loc.search || "");
-        const historial = ventana?.history;
-        if (historial && typeof historial.replaceState === "function") {
-            try {
-                historial.replaceState(null, "", ruta);
-                return;
-            } catch (e) {
-                // En entornos sin History API se usa el fallback de abajo.
-            }
-        }
-        try {
-            loc.hash = "";
-        } catch (e) {
-            // El hash no es mutable en algunos documentos de prueba.
-        }
-    }
-
     function pintarModo(modo) {
         if (modoEl) modoEl.textContent = textoModo(modo);
-    }
-
-    function abrir() {
-        if (estado.abierto) {
-            if (entrada && typeof entrada.focus === "function") entrada.focus();
-            return;
-        }
-        estado.abierto = true;
-        panel.hidden = false;
-        if (botonAbrir) botonAbrir.setAttribute("aria-expanded", "true");
-        if (!mensajes.childNodes || mensajes.childNodes.length === 0) {
-            pintarBurbuja(mensajes, { rol: "asistente", contenido: SALUDO_ORION }, doc);
-        }
-        if (entrada && typeof entrada.focus === "function") entrada.focus();
-    }
-
-    function cerrar() {
-        if (!estado.abierto) return;
-        estado.abierto = false;
-        panel.hidden = true;
-        if (botonAbrir) {
-            botonAbrir.setAttribute("aria-expanded", "false");
-            if (typeof botonAbrir.focus === "function") botonAbrir.focus();
-        }
-        quitarHashSinRecargar();
-    }
-
-    function alternar() {
-        if (estado.abierto) cerrar();
-        else abrir();
-    }
-
-    function sincronizarConHash() {
-        if (esHashOrion(hashActual())) {
-            abrir();
-        } else if (estado.abierto) {
-            cerrar();
-        }
     }
 
     function limpiarError() {
@@ -271,6 +249,43 @@ export function iniciarOrion(opciones = {}) {
         pintarEscribiendo(escribiendo, bloqueado);
     }
 
+    function desplazarAlFinal() {
+        try {
+            if (typeof mensajes.scrollTo === "function") {
+                mensajes.scrollTo({ top: mensajes.scrollHeight || 0, behavior: "auto" });
+            } else if (typeof mensajes.scrollHeight === "number") {
+                mensajes.scrollTop = mensajes.scrollHeight;
+            }
+        } catch (e) {
+            // El scroll es solo estético.
+        }
+    }
+
+    function enfocarEntrada() {
+        if (entrada && typeof entrada.focus === "function") entrada.focus();
+    }
+
+    function restaurarConversacion() {
+        const previa = leerConversacion(almacen);
+        if (previa.length === 0) {
+            pintarBurbuja(mensajes, { rol: "asistente", contenido: SALUDO_ORION }, doc);
+            return;
+        }
+        for (const turno of previa) {
+            pintarBurbuja(mensajes, turno, doc);
+            if (turno.rol === "asistente") {
+                pintarFuentes(mensajes, {
+                    fuentes: turno.fuentes && turno.fuentes.length ? turno.fuentes : ["USGS"],
+                    aviso: turno.aviso || AVISO_ORION
+                }, doc);
+            }
+        }
+        estado.conversacion = previa;
+        estado.historial = recortarHistorial(previa);
+        const ultimoModo = [...previa].reverse().find(t => t.rol === "asistente" && t.modo);
+        if (ultimoModo) pintarModo(ultimoModo.modo);
+    }
+
     async function enviar(texto) {
         if (estado.enviando) return;
         const validacion = validarMensaje(texto);
@@ -283,12 +298,13 @@ export function iniciarOrion(opciones = {}) {
         const peticion = construirPeticion({
             mensaje: validacion.texto,
             historial: estado.historial,
-            ambito: leerAmbito()
+            ambito: opciones.ambito
         });
 
         const anterior = estado.historial.slice();
         estado.ultimaPregunta = peticion.mensaje;
         pintarBurbuja(mensajes, { rol: "usuario", contenido: peticion.mensaje }, doc);
+        desplazarAlFinal();
         if (entrada) entrada.value = "";
         bloquear(true);
 
@@ -318,12 +334,24 @@ export function iniciarOrion(opciones = {}) {
             pintarBurbuja(mensajes, { rol: "asistente", contenido: normal.respuesta }, doc);
             pintarFuentes(mensajes, normal, doc);
             pintarModo(normal.modo);
+            desplazarAlFinal();
 
             estado.historial = recortarHistorial([
                 ...anterior,
                 { rol: "usuario", contenido: peticion.mensaje },
                 { rol: "asistente", contenido: normal.respuesta }
             ]);
+            estado.conversacion = guardarConversacion([
+                ...estado.conversacion,
+                { rol: "usuario", contenido: peticion.mensaje },
+                {
+                    rol: "asistente",
+                    contenido: normal.respuesta,
+                    fuentes: normal.fuentes,
+                    aviso: normal.aviso,
+                    modo: normal.modo
+                }
+            ], almacen);
         } catch (e) {
             const textoError = e && e.name === "AbortError"
                 ? "ORION tardó demasiado en responder. Inténtalo de nuevo."
@@ -332,40 +360,29 @@ export function iniciarOrion(opciones = {}) {
         } finally {
             if (temporizador) clearTimeout(temporizador);
             bloquear(false);
-            if (entrada && typeof entrada.focus === "function") entrada.focus();
+            enfocarEntrada();
         }
     }
 
-    if (botonAbrir) botonAbrir.addEventListener("click", alternar);
-    if (botonCerrar) botonCerrar.addEventListener("click", cerrar);
+    restaurarConversacion();
+    desplazarAlFinal();
 
-    if (formulario) {
-        formulario.addEventListener("submit", evento => {
-            if (evento && typeof evento.preventDefault === "function") evento.preventDefault();
-            enviar(entrada ? entrada.value : "");
-        });
-    }
+    formulario.addEventListener("submit", evento => {
+        if (evento && typeof evento.preventDefault === "function") evento.preventDefault();
+        enviar(entrada ? entrada.value : "");
+    });
 
     for (const boton of doc.querySelectorAll("#orion-sugerencias [data-sugerencia]")) {
         boton.addEventListener("click", () => enviar(boton.dataset.sugerencia || boton.textContent));
     }
 
-    doc.addEventListener("keydown", evento => {
-        if (evento && evento.key === "Escape" && estado.abierto) cerrar();
-    });
-
-    if (ventana && typeof ventana.addEventListener === "function") {
-        ventana.addEventListener("hashchange", sincronizarConHash);
-    }
-    if (esHashOrion(hashActual())) abrir();
+    // Al abrir la pantalla el foco va directo al campo de texto. Escape no hace nada especial.
+    enfocarEntrada();
 
     return {
-        abrir,
-        cerrar,
-        alternar,
         enviar,
         estado,
         urlChat,
-        panel
+        enfocar: enfocarEntrada
     };
 }

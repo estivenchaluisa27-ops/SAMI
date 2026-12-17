@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>SAMI - ORION</title>
+    <style>
+        :root {
+            --fondo: #050a14;
+            --panel: rgba(8, 15, 30, 0.92);
+            --borde: rgba(140, 170, 220, 0.2);
+            --texto: #e8eefb;
+            --texto-suave: #8fa0c0;
+            --rojo: #ff4136;
+            --naranja: #ff9f1c;
+            --verde: #2ecc71;
+            --azul: #0b6bff;
+            --teal: #5eead4;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        html, body { height: 100%; }
+
+        body {
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            /* Reserva la franja de la barra fija (incluye safe-area del móvil). */
+            padding-bottom: calc(var(--barra-alto, 56px) + var(--barra-margen, 12px) + env(safe-area-inset-bottom, 0px) + 12px);
+            background: var(--fondo);
+            color: var(--texto);
+            font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+        }
+
+        /* Pantalla propia de ORION: columna flex de altura completa, centrada en escritorio. */
+        .orion {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            max-width: 760px;
+            margin: 0 auto;
+            padding-left: env(safe-area-inset-left, 0px);
+            padding-right: env(safe-area-inset-right, 0px);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .orion-cabecera {
+            flex: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 12px;
+            border-bottom: 1px solid var(--borde);
+            background: linear-gradient(180deg, #050a14 70%, rgba(5, 10, 20, 0));
+        }
+
+        .orion-cabecera h1 {
+            font-size: 1.15rem;
+            letter-spacing: 0.08em;
+        }
+
+        .orion-modo {
+            display: inline-flex;
+            align-items: center;
+            margin-top: 4px;
+            padding: 2px 8px;
+            border: 1px solid rgba(45, 212, 191, 0.35);
+            border-radius: 999px;
+            background: rgba(45, 212, 191, 0.12);
+            color: var(--teal);
+            font-size: 0.68rem;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+
+        .orion-volver {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            min-height: 44px;
+            padding: 8px 12px;
+            border: 1px solid var(--borde);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--texto);
+            font-size: 0.76rem;
+            font-weight: 600;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .orion-volver:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .orion-volver:focus-visible {
+            outline: 2px solid var(--teal);
+            outline-offset: 2px;
+        }
+
+        .orion-notas {
+            flex: none;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--borde);
+            color: var(--texto-suave);
+            font-size: 0.68rem;
+            line-height: 1.4;
+        }
+
+        .orion-mensajes {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .orion-burbuja {
+            max-width: 88%;
+            padding: 9px 12px;
+            border-radius: 12px;
+            color: var(--texto);
+            font-size: 0.86rem;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .orion-burbuja--usuario {
+            align-self: flex-end;
+            background: rgba(11, 107, 255, 0.34);
+            border: 1px solid rgba(125, 180, 255, 0.55);
+            color: #f4f8ff;
+        }
+
+        .orion-burbuja--asistente {
+            align-self: flex-start;
+            background: rgba(18, 33, 58, 0.96);
+            border: 1px solid rgba(140, 170, 220, 0.28);
+            color: #eef4ff;
+        }
+
+        .orion-fuentes {
+            align-self: flex-start;
+            margin-top: -3px;
+            font-size: 0.66rem;
+            color: var(--texto-suave);
+            line-height: 1.35;
+        }
+
+        .orion-escribiendo {
+            flex: none;
+            padding: 0 16px 6px;
+            font-size: 0.72rem;
+            color: var(--texto-suave);
+            font-style: italic;
+        }
+
+        .orion-sugerencias {
+            flex: none;
+            display: flex;
+            flex-wrap: nowrap;
+            gap: 6px;
+            padding: 6px 16px 10px;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .orion-sugerencias button {
+            flex: 0 0 auto;
+            min-height: 44px;
+            padding: 7px 11px;
+            border: 1px solid var(--borde);
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.05);
+            color: #c7d4ea;
+            font-family: inherit;
+            font-size: 0.72rem;
+            white-space: nowrap;
+            cursor: pointer;
+        }
+
+        .orion-sugerencias button:hover {
+            color: var(--texto);
+            border-color: rgba(140, 170, 220, 0.45);
+        }
+
+        .orion-sugerencias button:focus-visible {
+            outline: 2px solid var(--teal);
+            outline-offset: 2px;
+        }
+
+        .orion-error {
+            flex: none;
+            margin: 0 16px 8px;
+            padding: 8px 10px;
+            border: 1px solid rgba(255, 65, 54, 0.4);
+            border-radius: 8px;
+            background: rgba(255, 65, 54, 0.12);
+            color: #ffb3ae;
+            font-size: 0.76rem;
+            line-height: 1.4;
+        }
+
+        .orion-error button {
+            margin-top: 6px;
+            min-height: 40px;
+            padding: 4px 10px;
+            border: 1px solid rgba(255, 65, 54, 0.45);
+            border-radius: 6px;
+            background: transparent;
+            color: #ffb3ae;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        .orion-error button:focus-visible {
+            outline: 2px solid #ffb3ae;
+            outline-offset: 2px;
+        }
+
+        .orion-form {
+            flex: none;
+            display: flex;
+            gap: 8px;
+            padding: 10px 16px;
+            border-top: 1px solid var(--borde);
+            background: rgba(8, 15, 30, 0.92);
+        }
+
+        .orion-form input {
+            flex: 1;
+            min-width: 0;
+            min-height: 44px;
+            padding: 9px 11px;
+            border: 1px solid var(--borde);
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--texto);
+            font-family: inherit;
+            /* 16 px evita el zoom automático de Safari en iPhone. */
+            font-size: 16px;
+        }
+
+        .orion-form input::placeholder {
+            color: var(--texto-suave);
+        }
+
+        .orion-form input:focus-visible {
+            outline: 2px solid var(--teal);
+            outline-offset: 2px;
+        }
+
+        .orion-form button {
+            min-height: 44px;
+            padding: 9px 14px;
+            border: 1px solid rgba(45, 212, 191, 0.45);
+            border-radius: 9px;
+            background: rgba(45, 212, 191, 0.14);
+            color: var(--teal);
+            font-family: inherit;
+            font-size: 0.82rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .orion-form button:focus-visible {
+            outline: 2px solid var(--teal);
+            outline-offset: 2px;
+        }
+
+        .orion-form button:disabled {
+            opacity: 0.55;
+            cursor: wait;
+        }
+
+        .vr-solo {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+
+        @media (max-width: 700px), (max-height: 520px) {
+            .orion-cabecera {
+                padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 8px;
+            }
+
+            .orion-notas {
+                padding: 6px 12px;
+            }
+
+            .orion-mensajes {
+                padding: 10px 12px;
+            }
+
+            .orion-burbuja {
+                max-width: 92%;
+            }
+
+            .orion-sugerencias {
+                padding: 6px 12px 8px;
+            }
+
+            .orion-error {
+                margin: 0 12px 8px;
+            }
+
+            .orion-form {
+                padding: 8px 12px;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="assets/css/navbar.css">
+</head>
+
+<body>
+    <main id="orion" class="orion" aria-label="ORION, asistente de SAMI">
+        <header class="orion-cabecera">
+            <div>
+                <h1>ORION</h1>
+                <p class="orion-modo" id="orion-modo">Datos en vivo</p>
+            </div>
+            <a class="orion-volver" id="orion-volver" href="mapa-backend.html">Volver al mapa</a>
+        </header>
+
+        <div class="orion-notas">
+            <p class="orion-ayuda" id="orion-ayuda">No escribas datos personales ni tu ubicación. ORION explica, no predice ni reemplaza un aviso oficial.</p>
+            <p class="orion-pie">Datos preliminares de USGS. SAMI no emite avisos oficiales: la autoridad en Ecuador es el IGEPN. En emergencias llama al 911.</p>
+        </div>
+
+        <div id="orion-mensajes" class="orion-mensajes" aria-live="polite"></div>
+        <div id="orion-escribiendo" class="orion-escribiendo" hidden>ORION está escribiendo…</div>
+
+        <div id="orion-sugerencias" class="orion-sugerencias" aria-label="Preguntas sugeridas">
+            <button type="button" data-sugerencia="Último sismo en Ecuador">Último sismo en Ecuador</button>
+            <button type="button" data-sugerencia="Tres últimos sismos en Ecuador">Tres últimos sismos en Ecuador</button>
+            <button type="button" data-sugerencia="Sismo más fuerte de hoy en el mundo">Sismo más fuerte de hoy en el mundo</button>
+        </div>
+
+        <p id="orion-error" class="orion-error" role="alert" hidden></p>
+
+        <form id="orion-form" class="orion-form">
+            <label class="vr-solo" for="orion-entrada">Escribe tu pregunta</label>
+            <input id="orion-entrada" type="text" maxlength="500" autocomplete="off"
+                placeholder="Pregunta sobre los sismos…" aria-describedby="orion-ayuda">
+            <button id="orion-enviar" type="submit">Enviar</button>
+        </form>
+    </main>
+
+    <aside id="hoja-mas-fondo" class="hoja-mas-fondo" hidden></aside>
+
+    <aside id="hoja-mas" class="hoja-mas" hidden aria-label="Más opciones de SAMI">
+        <header class="hoja-mas__cabecera">
+            <h2>Más</h2>
+            <button type="button" id="btn-cerrar-mas" class="hoja-mas__cerrar" aria-label="Cerrar Más">&times;</button>
+        </header>
+        <div class="hoja-mas__contenido">
+            <section id="user-info" class="hoja-mas__seccion" hidden>
+                <p class="hoja-mas__saludo">Hola, <span id="user-nombre">-</span> · <span id="user-rol">-</span></p>
+                <a id="btn-admin" href="admin.html">Panel administrativo</a>
+                <button id="btn-cerrar-sesion" type="button">Cerrar sesión</button>
+            </section>
+            <section class="hoja-mas__seccion">
+                <h3>Mapa</h3>
+                <p class="hoja-mas__nota">La ubicación, el simulador y las herramientas demo están en el mapa.</p>
+                <a class="hoja-mas__boton" href="mapa-backend.html">Abrir mapa</a>
+            </section>
+        </div>
+    </aside>
+
+    <nav id="barra-inferior" class="barra-inferior" aria-label="Navegación principal de SAMI">
+        <a class="barra-inferior__item" data-pestana="mapa" href="mapa-backend.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></svg>
+            Mapa
+        </a>
+        <a class="barra-inferior__item" data-pestana="orion" href="orion.html" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.9L19 9.7l-5.2 1.8L12 16.5l-1.8-5L5 9.7l5.2-1.8L12 3z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>
+            Orión
+        </a>
+        <button class="barra-inferior__item" data-pestana="emergencias" type="button" disabled aria-disabled="true" title="Próximamente">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".6" fill="currentColor" stroke="none"/></svg>
+            Emergencias
+            <span class="barra-inferior__pronto">Próximamente</span>
+        </button>
+        <a class="barra-inferior__item" data-pestana="noticias" href="noticias.html">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+            Noticias
+        </a>
+        <button class="barra-inferior__item" data-pestana="mas" id="btn-mas" type="button" aria-expanded="false" aria-controls="hoja-mas">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+            Más
+        </button>
+    </nav>
+
+    <script type="module">
+        import { MENSAJE_SESION_EXPIRADA, limpiarSesion, tokenVigente } from "./assets/js/session.js";
+        import { iniciarChatOrion } from "./assets/js/orion-chat.js";
+        import { iniciarNavbar } from "./assets/js/navbar.js";
+
+        iniciarNavbar({ pagina: "orion" });
+
+        const token = localStorage.getItem("sami_jwt");
+        const usuario = localStorage.getItem("sami_usuario");
+        if (!tokenVigente(token) || !usuario) {
+            limpiarSesion(token ? MENSAJE_SESION_EXPIRADA : undefined);
+        } else {
+            iniciarChatOrion();
+        }
+    </script>
+</body>
+
+</html>

@@ -95,7 +95,7 @@ test("la barra compartida tiene las cinco pestañas y Emergencias deshabilitada"
     assert.equal(emergencias.deshabilitada, true);
     assert.equal(emergencias.nota, "Próximamente");
 
-    for (const archivo of ["mapa-backend.html", "noticias.html"]) {
+    for (const archivo of ["mapa-backend.html", "noticias.html", "orion.html"]) {
         const html = leer(archivo);
         assert.match(html, /<nav id="barra-inferior" class="barra-inferior"/, archivo);
         for (const pestana of ["mapa", "orion", "emergencias", "noticias", "mas"]) {
@@ -110,23 +110,28 @@ test("la barra compartida tiene las cinco pestañas y Emergencias deshabilitada"
     assert.ok(existsSync(join(raiz, "assets/js/navbar.js")));
     assert.match(leer("assets/js/main.js"), /from "\.\/navbar\.js"/);
     assert.match(leer("noticias.html"), /from "\.\/assets\/js\/navbar\.js"/);
+    assert.match(leer("orion.html"), /from "\.\/assets\/js\/navbar\.js"/);
 });
 
-test("Noticias enlaza Orión a mapa-backend.html#orion y el mapa abre el chat desde la barra", () => {
-    const noticias = leer("noticias.html");
-    assert.match(noticias, /data-pestana="orion"\s+href="mapa-backend\.html#orion"/);
-    assert.match(noticias, /data-pestana="noticias"[^>]*aria-current="page"/);
+test("Orión navega a orion.html en mapa, Noticias y ORION; cada página marca su pestaña activa", () => {
+    for (const archivo of ["mapa-backend.html", "noticias.html", "orion.html"]) {
+        const html = leer(archivo);
+        assert.match(html, /data-pestana="orion"\s+href="orion\.html"/, archivo + " debe enlazar Orión a orion.html");
+        assert.doesNotMatch(html, /mapa-backend\.html#orion/, archivo + " no debe usar el hash del panel flotante");
+        assert.equal((html.match(/aria-current="page"/g) || []).length, 1,
+            archivo + " debe marcar exactamente una pestaña activa");
+    }
 
-    const mapa = leer("mapa-backend.html");
-    assert.match(mapa, /data-pestana="mapa"[^>]*aria-current="page"/);
-    assert.match(mapa, /id="btn-orion"[^>]*aria-controls="orion"/);
-    assert.equal((mapa.match(/id="btn-orion"/g) || []).length, 1);
+    assert.match(leer("mapa-backend.html"), /data-pestana="mapa"[^>]*aria-current="page"/);
+    assert.match(leer("noticias.html"), /data-pestana="noticias"[^>]*aria-current="page"/);
+    assert.match(leer("orion.html"), /data-pestana="orion"\s+href="orion\.html"\s+aria-current="page"/);
 });
 
 test("se eliminaron el botón flotante ORION, el botón SAMI y la barra antigua duplicada", () => {
     const mapa = leer("mapa-backend.html");
     assert.doesNotMatch(mapa, /id="btn-flotante"/);
     assert.doesNotMatch(mapa, /id="esquina"/);
+    assert.doesNotMatch(mapa, /id="btn-orion"/);
     assert.doesNotMatch(mapa, /#btn-orion\s*\{[^}]*position:\s*fixed/);
 
     const noticias = leer("noticias.html");
@@ -152,10 +157,10 @@ test("el selector de ámbito vive fuera de Más y la leyenda Magnitud es plegabl
     assert.match(css, /--z-mapa:\s*0/);
     assert.match(css, /--z-controles:\s*10/);
     assert.match(css, /--z-paneles:\s*20/);
-    assert.match(css, /--z-chat:\s*40/);
     assert.match(css, /--z-barra:\s*50/);
     assert.match(css, /--z-modales:\s*60/);
-    for (const uso of ["var(--z-mapa)", "var(--z-controles)", "var(--z-paneles)", "var(--z-chat)", "var(--z-modales)"]) {
+    assert.doesNotMatch(css, /--z-chat/);
+    for (const uso of ["var(--z-mapa)", "var(--z-controles)", "var(--z-paneles)", "var(--z-modales)"]) {
         assert.ok(mapa.includes(uso), "mapa debe usar " + uso);
     }
     assert.ok(css.includes("var(--z-barra)"), "navbar.css debe usar var(--z-barra)");

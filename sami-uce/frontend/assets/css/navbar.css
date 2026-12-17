@@ -3,11 +3,10 @@
    ===================================================== */
 
 :root {
-    /* Escala única de apilamiento: mapa < controles < paneles < chat < barra < modales */
+    /* Escala única de apilamiento: mapa < controles < paneles < barra < modales */
     --z-mapa: 0;
     --z-controles: 10;
     --z-paneles: 20;
-    --z-chat: 40;
     --z-barra: 50;
     --z-modales: 60;
 
@@ -103,11 +102,6 @@
 .barra-inferior__item[data-activo="true"] {
     color: var(--nav-acento);
     background: rgba(11, 107, 255, 0.24);
-}
-
-.barra-inferior__item[aria-controls="orion"][aria-expanded="true"] {
-    color: var(--nav-teal);
-    background: rgba(45, 212, 191, 0.15);
 }
 
 .barra-inferior__item:disabled {

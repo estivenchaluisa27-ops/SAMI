@@ -112,7 +112,7 @@ Ver issues fundacionales: #1 roles, #2 flujo ramas, #3 backlog Sprint 1, #4 cere
 
 `GET /api/orion/estado` y `POST /api/orion/chat` en el puerto **8085**. El servidor no guarda mensajes: el navegador conserva como máximo **6 turnos** de contexto y los reenvía. Cada mensaje admite **1–500 caracteres**; el límite es **20 peticiones por minuto por IP**. Los datos sísmicos vienen de `sami-sismos` (USGS, dato preliminar) y se envían a la IA dentro de un bloque `<DATOS>`; nunca se envían datos personales ni ubicaciones.
 
-Para explicar cómo funciona SAMI, ORION recupera hasta 3 fragmentos de una base de conocimiento local en Markdown (`sami-orion/src/main/resources/conocimiento/ayuda-sami.md` y `emergencias-pendiente.md`) por puntuación de palabras clave en Java puro, y los envía en el bloque `<CONOCIMIENTO>` junto con el título, la fuente, la URL y la versión. El prompt exige citar el título y la fuente del fragmento consultado. Si no hay datos ni conocimiento relevante, responde exactamente: «No tengo información verificada sobre eso.». En el mapa, el chat es un panel fijo (`#orion`) que se abre al pulsar **Orión** en la barra inferior o al entrar con `mapa-backend.html#orion`; el mapa y Noticias comparten la barra inferior (`assets/js/navbar.js` y `assets/css/navbar.css`).
+Para explicar cómo funciona SAMI, ORION recupera hasta 3 fragmentos de una base de conocimiento local en Markdown (`sami-orion/src/main/resources/conocimiento/ayuda-sami.md` y `emergencias-pendiente.md`) por puntuación de palabras clave en Java puro, y los envía en el bloque `<CONOCIMIENTO>` junto con el título, la fuente, la URL y la versión. El prompt exige citar el título y la fuente del fragmento consultado. Si no hay datos ni conocimiento relevante, responde exactamente: «No tengo información verificada sobre eso.». ORION es una pantalla propia (`orion.html`, como Noticias) accesible desde la pestaña Orión de la barra inferior compartida (`assets/js/navbar.js` y `assets/css/navbar.css`); el mapa ya no incluye el chat y `mapa-backend.html#orion` redirige a `orion.html`. La conversación se conserva por pestaña en `sessionStorage` (máximo 6 turnos) y nunca en el servidor.
 
 Sin `SAMI_ORION_API_KEY`, ORION funciona en **modo datos**. La clave se configura solo en la sesión local y **nunca** se escribe en el repositorio, el código, las pruebas ni los logs:
 
@@ -155,5 +155,5 @@ Detalle completo en `CONTRIBUTING.md`.
 - `Plan/` — Plan Maestro PDF + mapa HTML (fuente del backlog)
 - `CONTRIBUTING.md` — reglas de trabajo para 4 personas
 - `sami-uce/backend/sami-orion/` — asistente ORION (puerto 8085, datos USGS + IA opcional)
-- `sami-uce/frontend/assets/js/orion.js` — panel de chat del asistente
+- `sami-uce/frontend/assets/js/orion-chat.js` — lógica del chat del asistente (cliente API, límites, render, errores y persistencia en `sessionStorage`)
 - `docs/DDD-MODELO-DOMINIO.md` — lenguaje ubicuo, contexto Asistente y `AmbitoGeografico`

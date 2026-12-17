@@ -117,5 +117,5 @@ test("mapa y noticias ofrecen selector Ecuador/Mundo con Mundo inicial", () => {
     assert.match(main, /obtenerSismos\(\{ ambito: ambitoConsulta \}\)/);
     assert.match(noticias, /from "\.\/assets\/js\/sismos-source\.js"/);
     assert.match(noticias, /obtenerSismos\(\{ ambito: ambitoConsulta \}\)/);
-    assert.match(leer("noticias.html"), /mapa-backend\.html#orion/);
+    assert.match(leer("noticias.html"), /data-pestana="orion"\s+href="orion\.html"/);
 });

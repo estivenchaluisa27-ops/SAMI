@@ -106,7 +106,7 @@ Monitoreo Sísmico  <-- Separate Ways -->  Identidad y Accesos
 | Monitoreo Sísmico → Lectura y Riesgo | **Open Host Service + Published Language** | JSON de `SismoVista` y `RespuestaSismos` | `SismoController` | El frontend no importa clases del dominio. |
 | Identidad y Accesos → Lectura y Riesgo | **Open Host Service + Published Language** | JSON de `UsuarioDTO`, `AuthResponse` y JWT | `AuthController`, `JwtAuthFilter` | El frontend no conoce `Usuario` ni `PasswordHash`. |
 | Monitoreo Sísmico → Asistente | **Open Host Service + Published Language** | `GET /api/sismos?ambito=…&limite=…` | `SismosRestAdapter` | Solo se consume JSON; `sami-orion` no importa el dominio de sismos. |
-| Asistente → Lectura y Riesgo | **Open Host Service + Published Language** | `POST /api/orion/chat`, `GET /api/orion/estado` | `OrionController`, `orion.js` | El navegador nunca recibe la clave ni habla con el proveedor de IA. |
+| Asistente → Lectura y Riesgo | **Open Host Service + Published Language** | `POST /api/orion/chat`, `GET /api/orion/estado` | `OrionController`, `orion-chat.js` | El navegador nunca recibe la clave ni habla con el proveedor de IA. |
 | Asistente → Proveedor de IA | **Anti-Corruption Layer** | Bloque `<DATOS>` + historial acotado | `OpenAiCompatibleChatProvider` | No salen datos personales; el dominio no depende del proveedor. |
 | Monitoreo Sísmico ↔ Identidad y Accesos | **Separate Ways** | Sin llamadas ni imports | Dos `pom.xml`, dos paquetes raíz | Un cambio no obliga a recompilar el otro. |
 | Lectura y Riesgo → ambos | **Conformist** | Consume el contrato publicado | `frontend/js/*` | Si el JSON cambia, se versiona el contrato. |

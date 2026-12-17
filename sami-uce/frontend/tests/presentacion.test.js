@@ -11,7 +11,7 @@ const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 const leer = archivo => readFileSync(join(raiz, archivo), "utf8");
 
 test("RN-11: las vistas muestran el aviso preliminar y la referencia al IGEPN", () => {
-    for (const archivo of ["mapa-backend.html", "mapa-movil.html", "noticias.html"]) {
+    for (const archivo of ["mapa-backend.html", "mapa-movil.html", "noticias.html", "orion.html"]) {
         const html = leer(archivo);
         assert.match(html, /preliminar/i, archivo + " debe indicar que el dato es preliminar");
         assert.match(html, /IGEPN/, archivo + " debe citar al IGEPN");

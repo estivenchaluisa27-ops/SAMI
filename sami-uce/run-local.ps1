@@ -134,7 +134,7 @@ Start-Process -FilePath $Node -WorkingDirectory (Join-Path $root "frontend") `
 Write-Host ""
 Write-Host "Paginas:  http://127.0.0.1:5500/auth.html  ->  http://127.0.0.1:5500/mapa-backend.html"
 Write-Host "Panel:    http://127.0.0.1:5500/admin.html  (solo ADMINISTRADOR)"
-Write-Host "ORION:    http://127.0.0.1:5500/mapa-backend.html#orion  (datos USGS; IA si hay clave)"
+Write-Host "ORION:    http://127.0.0.1:5500/orion.html  (datos USGS; IA si hay clave)"
 Write-Host "Admin:    admin@sami.test / Admin123!  (cuenta local de demostracion)"
 Write-Host "Logs:     en $run  (*.out.log / *.err.log)"
 Write-Host "Parar:    .\run-local.ps1 -Parar"
