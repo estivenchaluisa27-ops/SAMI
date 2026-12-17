@@ -6,11 +6,13 @@ import com.sami.orion.domain.exception.SismosNoDisponiblesException;
 import com.sami.orion.domain.model.AmbitoConsulta;
 import com.sami.orion.domain.model.Avisos;
 import com.sami.orion.domain.model.ConsultaSismos;
+import com.sami.orion.domain.model.FragmentoConocimiento;
 import com.sami.orion.domain.model.ModoRespuesta;
 import com.sami.orion.domain.model.RespuestaOrion;
 import com.sami.orion.domain.model.SismoResumen;
 import com.sami.orion.domain.model.TurnoChat;
 import com.sami.orion.domain.port.ChatProviderPort;
+import com.sami.orion.domain.port.ConocimientoPort;
 import com.sami.orion.domain.port.SismosPort;
 
 import java.time.Clock;
@@ -30,6 +32,7 @@ import java.util.Locale;
 public class OrionService {
 
     public static final int MAX_MENSAJE = 500;
+    public static final String SIN_CONOCIMIENTO = "No tengo información verificada sobre eso.";
     private static final ZoneId ZONA_ECUADOR = ZoneId.of("America/Guayaquil");
     private static final DateTimeFormatter FECHA_HORA =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZONA_ECUADOR);
@@ -38,18 +41,29 @@ public class OrionService {
     private final ChatProviderPort chat;
     private final IntentRouter router;
     private final ConstructorContexto contexto;
+    private final ConocimientoPort conocimiento;
+    private final RecuperadorConocimiento recuperador;
     private final Clock reloj;
 
     public OrionService(SismosPort sismos, ChatProviderPort chat) {
-        this(sismos, chat, new IntentRouter(), new ConstructorContexto(sismos), Clock.systemUTC());
+        this(sismos, chat, new IntentRouter(), new ConstructorContexto(sismos),
+                () -> List.of(), Clock.systemUTC());
     }
 
     public OrionService(SismosPort sismos, ChatProviderPort chat,
                         IntentRouter router, ConstructorContexto contexto, Clock reloj) {
+        this(sismos, chat, router, contexto, () -> List.of(), reloj);
+    }
+
+    public OrionService(SismosPort sismos, ChatProviderPort chat,
+                        IntentRouter router, ConstructorContexto contexto,
+                        ConocimientoPort conocimiento, Clock reloj) {
         this.sismos = sismos;
         this.chat = chat;
         this.router = router;
         this.contexto = contexto;
+        this.conocimiento = conocimiento == null ? () -> List.of() : conocimiento;
+        this.recuperador = new RecuperadorConocimiento();
         this.reloj = reloj;
     }
 
@@ -88,6 +102,14 @@ public class OrionService {
 
     private RespuestaOrion responderConIa(String pregunta, List<TurnoChat> historial,
                                           AmbitoConsulta ambito) {
+        List<FragmentoConocimiento> base = conocimiento.todos();
+        List<FragmentoConocimiento> sabidos = base.isEmpty()
+                ? List.of()
+                : recuperador.recuperar(pregunta, base, RecuperadorConocimiento.MAX_FRAGMENTOS);
+        if (!base.isEmpty() && sabidos.isEmpty()) {
+            return sinConocimiento();
+        }
+
         if (!chat.disponible()) {
             return respaldo(ambito, "No hay una clave de IA configurada.");
         }
@@ -100,8 +122,13 @@ public class OrionService {
                     List.of(Avisos.FUENTE_USGS), Avisos.AVISO_GENERAL);
         }
 
+        String contextoCompleto = datos.texto();
+        if (!sabidos.isEmpty()) {
+            contextoCompleto = contextoCompleto + "\n\n" + RecuperadorConocimiento.bloque(sabidos);
+        }
+
         try {
-            String respuesta = chat.responder(datos.texto(), historial, pregunta);
+            String respuesta = chat.responder(contextoCompleto, historial, pregunta);
             if (respuesta == null || respuesta.isBlank()) {
                 throw new IllegalStateException("El proveedor devolvio una respuesta vacia");
             }
@@ -111,6 +138,11 @@ public class OrionService {
             // Timeout, 429, 5xx o respuesta invalida: se degrada sin romper el chat.
             return respaldoConContexto(datos, ambito);
         }
+    }
+
+    private static RespuestaOrion sinConocimiento() {
+        return new RespuestaOrion(SIN_CONOCIMIENTO, ModoRespuesta.DATOS,
+                List.of(Avisos.FUENTE_USGS), Avisos.AVISO_GENERAL);
     }
 
     private RespuestaOrion ultimo(IntencionConsulta intencion) {

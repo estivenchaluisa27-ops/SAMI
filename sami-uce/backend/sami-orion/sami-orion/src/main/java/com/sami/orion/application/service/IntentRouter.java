@@ -37,6 +37,9 @@ public class IntentRouter {
         }
 
         AmbitoConsulta destino = detectarAmbito(texto, ambito);
+        if (esConsultaRutasOZonasSeguras(texto)) {
+            return IntencionConsulta.ia(destino);
+        }
         if (esConsejo(texto)) {
             return IntencionConsulta.datos(TipoConsulta.CONSEJO, destino, 0, false);
         }
@@ -71,11 +74,17 @@ public class IntentRouter {
                 "epicentro", "magnitud", "profundidad", "réplica", "replica");
     }
 
+    private static boolean esConsultaRutasOZonasSeguras(String texto) {
+        return contiene(texto, "ruta de evacuacion", "rutas de evacuacion",
+                "zona segura", "zonas seguras", "albergue", "albergues",
+                "plan de evacuacion", "plan de emergencia",
+                "evacuacion", "evacuar", "refugio", "refugios");
+    }
+
     private static boolean esConsejo(String texto) {
         return contiene(texto, "que hago", "que debo hacer", "como actuar",
                 "como debo actuar", "emergencia", "prepararme", "preparacion",
-                "mochila", "evacuar", "evacuacion", "refugio", "protegerme",
-                "kit de emergencia");
+                "mochila", "protegerme", "kit de emergencia");
     }
 
     private static AmbitoConsulta detectarAmbito(String texto, AmbitoConsulta porDefecto) {

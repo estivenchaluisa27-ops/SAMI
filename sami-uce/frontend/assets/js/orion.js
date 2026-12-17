@@ -100,6 +100,11 @@ export function textoModo(modo) {
     return modo === "ia" ? "IA" : "Datos en vivo";
 }
 
+/** El hash #orion es la única señal de navegación que abre el chat. */
+export function esHashOrion(hash) {
+    return String(hash ?? "") === "#orion";
+}
+
 // =====================================================
 // RENDER (funciones con `doc` inyectable para las pruebas)
 // =====================================================
@@ -160,6 +165,7 @@ export function iniciarOrion(opciones = {}) {
     const panel = doc.getElementById("orion");
     if (!panel) return null;
 
+    const ventana = opciones.ventana || globalThis.window || globalThis;
     const botonAbrir = doc.getElementById("btn-orion");
     const botonCerrar = doc.getElementById("orion-cerrar");
     const mensajes = doc.getElementById("orion-mensajes");
@@ -180,12 +186,40 @@ export function iniciarOrion(opciones = {}) {
     const fetchFn = opciones.fetch || globalThis.fetch;
     const timeoutMs = Number(opciones.timeoutMs) > 0 ? Number(opciones.timeoutMs) : 25000;
 
+    function hashActual() {
+        const hash = ventana?.location?.hash;
+        return typeof hash === "string" ? hash : "";
+    }
+
+    function quitarHashSinRecargar() {
+        const loc = ventana?.location;
+        if (!loc || !esHashOrion(loc.hash)) return;
+        const ruta = String(loc.pathname || "") + String(loc.search || "");
+        const historial = ventana?.history;
+        if (historial && typeof historial.replaceState === "function") {
+            try {
+                historial.replaceState(null, "", ruta);
+                return;
+            } catch (e) {
+                // En entornos sin History API se usa el fallback de abajo.
+            }
+        }
+        try {
+            loc.hash = "";
+        } catch (e) {
+            // El hash no es mutable en algunos documentos de prueba.
+        }
+    }
+
     function pintarModo(modo) {
         if (modoEl) modoEl.textContent = textoModo(modo);
     }
 
     function abrir() {
-        if (estado.abierto) return;
+        if (estado.abierto) {
+            if (entrada && typeof entrada.focus === "function") entrada.focus();
+            return;
+        }
         estado.abierto = true;
         panel.hidden = false;
         if (botonAbrir) botonAbrir.setAttribute("aria-expanded", "true");
@@ -202,6 +236,20 @@ export function iniciarOrion(opciones = {}) {
         if (botonAbrir) {
             botonAbrir.setAttribute("aria-expanded", "false");
             if (typeof botonAbrir.focus === "function") botonAbrir.focus();
+        }
+        quitarHashSinRecargar();
+    }
+
+    function alternar() {
+        if (estado.abierto) cerrar();
+        else abrir();
+    }
+
+    function sincronizarConHash() {
+        if (esHashOrion(hashActual())) {
+            abrir();
+        } else if (estado.abierto) {
+            cerrar();
         }
     }
 
@@ -288,7 +336,7 @@ export function iniciarOrion(opciones = {}) {
         }
     }
 
-    if (botonAbrir) botonAbrir.addEventListener("click", abrir);
+    if (botonAbrir) botonAbrir.addEventListener("click", alternar);
     if (botonCerrar) botonCerrar.addEventListener("click", cerrar);
 
     if (formulario) {
@@ -306,11 +354,15 @@ export function iniciarOrion(opciones = {}) {
         if (evento && evento.key === "Escape" && estado.abierto) cerrar();
     });
 
-    if (globalThis.location?.hash === "#orion") abrir();
+    if (ventana && typeof ventana.addEventListener === "function") {
+        ventana.addEventListener("hashchange", sincronizarConHash);
+    }
+    if (esHashOrion(hashActual())) abrir();
 
     return {
         abrir,
         cerrar,
+        alternar,
         enviar,
         estado,
         urlChat,

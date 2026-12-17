@@ -4,7 +4,9 @@ import com.sami.orion.application.service.ConstructorContexto;
 import com.sami.orion.application.service.IntentRouter;
 import com.sami.orion.application.service.OrionService;
 import com.sami.orion.domain.port.ChatProviderPort;
+import com.sami.orion.domain.port.ConocimientoPort;
 import com.sami.orion.domain.port.SismosPort;
+import com.sami.orion.infrastructure.outbound.conocimiento.ConocimientoMarkdownAdapter;
 import com.sami.orion.infrastructure.outbound.ia.OpenAiCompatibleChatProvider;
 import com.sami.orion.infrastructure.outbound.sismos.SismosRestAdapter;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +14,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -63,9 +66,17 @@ public class ApplicationConfig {
     }
 
     @Bean
+    public ConocimientoPort conocimientoPort() throws IOException {
+        PathMatchingResourcePatternResolver resolvedor = new PathMatchingResourcePatternResolver();
+        Resource[] recursos = resolvedor.getResources("classpath*:conocimiento/*.md");
+        return ConocimientoMarkdownAdapter.desdeRecursos(recursos);
+    }
+
+    @Bean
     public OrionService orionService(SismosPort sismos, ChatProviderPort chat,
-                                     IntentRouter router, ConstructorContexto contexto) {
-        return new OrionService(sismos, chat, router, contexto, Clock.systemUTC());
+                                     IntentRouter router, ConstructorContexto contexto,
+                                     ConocimientoPort conocimiento) {
+        return new OrionService(sismos, chat, router, contexto, conocimiento, Clock.systemUTC());
     }
 
     private static SimpleClientHttpRequestFactory factory(OrionProperties propiedades) {

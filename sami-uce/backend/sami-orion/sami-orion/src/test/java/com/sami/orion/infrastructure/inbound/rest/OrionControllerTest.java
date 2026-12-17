@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -20,8 +21,13 @@ import java.util.List;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -175,6 +181,40 @@ class OrionControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.modo").value("datos"));
         }
+    }
+
+    @Test
+    void laPreguntaDeColoresEnviaElBloqueConocimientoAlProveedor() throws Exception {
+        when(chat.disponible()).thenReturn(true);
+        when(chat.responder(anyString(), anyList(), anyString()))
+                .thenReturn("Según Ayuda de SAMI (Fuente: SAMI), el rojo corresponde a M >= 6.0.");
+        ArgumentCaptor<String> contexto = ArgumentCaptor.forClass(String.class);
+
+        chat("""
+                {"mensaje":"¿De qué color son los sismos?"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.modo").value("ia"))
+                .andExpect(jsonPath("$.respuesta", containsString("Ayuda de SAMI")));
+
+        verify(chat).responder(contexto.capture(), anyList(), anyString());
+        assertTrue(contexto.getValue().contains("<CONOCIMIENTO>"));
+        assertTrue(contexto.getValue().contains("Fuente: SAMI"));
+        assertTrue(contexto.getValue().contains("ayuda-sami.md"));
+    }
+
+    @Test
+    void sinConocimientoRelevanteRespondeLaFraseExacta() throws Exception {
+        when(chat.disponible()).thenReturn(true);
+
+        chat("""
+                {"mensaje":"¿Cuál es la capital de Francia?"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.modo").value("datos"))
+                .andExpect(jsonPath("$.respuesta").value("No tengo información verificada sobre eso."));
+
+        verify(chat, never()).responder(anyString(), anyList(), anyString());
     }
 
     private ResultActions chat(String cuerpo) throws Exception {

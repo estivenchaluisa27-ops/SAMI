@@ -72,6 +72,15 @@ class IntentRouterTest {
     }
 
     @Test
+    void lasRutasDeEvacuacionSeDeleganAlConocimientoYNoAlConsejoGenerico() {
+        IntencionConsulta rutas = router.clasificar("¿Cuáles son las rutas de evacuación?", null);
+        IntencionConsulta zonas = router.clasificar("¿Dónde están las zonas seguras?", null);
+
+        assertEquals(IntencionConsulta.TipoConsulta.IA, rutas.tipo());
+        assertEquals(IntencionConsulta.TipoConsulta.IA, zonas.tipo());
+    }
+
+    @Test
     void unMensajeVacioSeDelegaALaIaParaQueRespondaConCortesia() {
         assertEquals(IntencionConsulta.TipoConsulta.IA, router.clasificar("   ", null).tipo());
     }

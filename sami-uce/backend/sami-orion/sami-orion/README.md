@@ -14,8 +14,28 @@ Java 17 y `RestClient`. No usa Spring AI, LangChain4j ni bases vectoriales.
   de USGS; nunca inventa sismos.
 - **No guarda conversaciones**: el navegador envía como máximo 6 turnos de
   contexto y el servidor solo los usa durante la petición.
+- Responde explicaciones sobre SAMI con una **base de conocimiento local** en
+  Markdown; si no hay datos ni conocimiento relevante, responde exactamente
+  `No tengo información verificada sobre eso.`.
 - La clave **solo** se lee de `SAMI_ORION_API_KEY`; no se escribe en logs,
   respuestas ni código.
+
+## Base de conocimiento
+
+Los fragmentos verificados viven en `src/main/resources/conocimiento/*.md`:
+`ayuda-sami.md` (colores y magnitud, mapa y ámbito, datos y fuentes, asistente)
+y `emergencias-pendiente.md` (rutas de evacuación y zonas seguras, información
+oficial). Cada archivo tiene encabezado `titulo`, `fuente`, `url` y `version`
+(fecha), y cada sección `##` es un fragmento de 150 a 250 palabras.
+
+Antes de llamar a la IA, `RecuperadorConocimiento` (Java puro, sin red ni
+dependencias externas) puntúa las palabras clave de la consulta y selecciona
+hasta **3** fragmentos. Se envían dentro del bloque `<CONOCIMIENTO>` con título,
+sección, fuente, URL, versión y archivo; el prompt de sistema exige citar el
+título y la fuente. Si no hay coincidencias relevantes, el servicio responde
+directamente con la frase exacta sin llamar al proveedor. SAMI no inventa rutas
+de evacuación, zonas seguras ni albergues: en emergencias recuerda llamar al
+**911** y seguir las indicaciones del **IGEPN**.
 
 ## Endpoints
 
@@ -103,25 +123,28 @@ usuarios, familia, alertas y el frontend).
 .\mvnw.cmd test
 ```
 
-**57 pruebas**, sin red real: dominio, router determinista, contexto, servicio,
-adaptadores HTTP con `MockRestServiceServer`, rate limit y contrato REST con
-puertos simulados.
+**71 pruebas**, sin red real: dominio, router determinista, contexto, servicio,
+recuperación de conocimiento y prompt, adaptadores HTTP con
+`MockRestServiceServer`, rate limit y contrato REST con puertos simulados.
 
 ## Estructura
 
 ```
 com.sami.orion
 ├── domain
-│   ├── model        AmbitoConsulta, TurnoChat, SismoResumen, RespuestaOrion
+│   ├── model        AmbitoConsulta, TurnoChat, SismoResumen, RespuestaOrion, FragmentoConocimiento
 │   ├── exception    SismosNoDisponiblesException, ProveedorIaException
-│   └── port         SismosPort, ChatProviderPort
+│   └── port         SismosPort, ChatProviderPort, ConocimientoPort
 ├── application
 │   ├── model        IntencionConsulta, ContextoSismos
-│   └── service      IntentRouter, ConstructorContexto, OrionService
-└── infrastructure
-    ├── config       OrionProperties, ApplicationConfig, WebConfig (CORS)
-    ├── inbound/rest OrionController, LimitadorTasa, DTOs y errores
-    └── outbound     SismosRestAdapter, OpenAiCompatibleChatProvider
+│   └── service      IntentRouter, ConstructorContexto, OrionService, RecuperadorConocimiento
+├── infrastructure
+│   ├── config       OrionProperties, ApplicationConfig, WebConfig (CORS)
+│   ├── inbound/rest OrionController, LimitadorTasa, DTOs y errores
+│   └── outbound     SismosRestAdapter, OpenAiCompatibleChatProvider, ConocimientoMarkdownAdapter
+└── resources
+    ├── conocimiento/ ayuda-sami.md, emergencias-pendiente.md
+    └── orion-system-prompt.txt
 ```
 
 ## Límites conocidos

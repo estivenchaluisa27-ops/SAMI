@@ -391,17 +391,18 @@
 
         .orion {
             position: fixed;
-            top: 16px;
-            right: 16px;
-            bottom: 16px;
+            top: max(12px, env(safe-area-inset-top, 0px));
+            right: max(12px, env(safe-area-inset-right, 0px));
+            bottom: calc(var(--barra-elevacion) + 12px);
             z-index: var(--z-chat);
-            width: min(400px, calc(100vw - 32px));
+            width: min(420px, calc(100vw - 24px));
             display: flex;
             flex-direction: column;
             background: rgba(6, 13, 27, 0.97);
+            -webkit-backdrop-filter: blur(14px);
             backdrop-filter: blur(14px);
             border: 1px solid var(--borde);
-            border-radius: 16px;
+            border-radius: 18px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
             overflow: hidden;
         }
@@ -431,10 +432,14 @@
         }
 
         .orion-cerrar {
-            width: 34px;
-            height: 34px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            width: 44px;
+            height: 44px;
             border: 0;
-            border-radius: 8px;
+            border-radius: 10px;
             background: transparent;
             color: var(--texto-suave);
             font-size: 1.4rem;
@@ -445,6 +450,11 @@
         .orion-cerrar:hover {
             color: var(--texto);
             background: rgba(255, 255, 255, 0.06);
+        }
+
+        .orion-cerrar:focus-visible {
+            outline: 2px solid #5eead4;
+            outline-offset: 2px;
         }
 
         .orion-ayuda {
@@ -459,6 +469,8 @@
             flex: 1;
             min-height: 0;
             overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
             padding: 12px 14px;
             display: flex;
             flex-direction: column;
@@ -469,6 +481,7 @@
             max-width: 88%;
             padding: 9px 12px;
             border-radius: 12px;
+            color: var(--texto);
             font-size: 0.82rem;
             line-height: 1.45;
             overflow-wrap: anywhere;
@@ -477,14 +490,16 @@
 
         .orion-burbuja--usuario {
             align-self: flex-end;
-            background: rgba(11, 107, 255, 0.28);
-            border: 1px solid rgba(11, 107, 255, 0.45);
+            background: rgba(11, 107, 255, 0.34);
+            border: 1px solid rgba(125, 180, 255, 0.55);
+            color: #f4f8ff;
         }
 
         .orion-burbuja--asistente {
             align-self: flex-start;
-            background: rgba(255, 255, 255, 0.06);
-            border: 1px solid var(--borde);
+            background: rgba(18, 33, 58, 0.96);
+            border: 1px solid rgba(140, 170, 220, 0.28);
+            color: #eef4ff;
         }
 
         .orion-fuentes {
@@ -504,25 +519,37 @@
 
         .orion-sugerencias {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             gap: 6px;
-            padding: 6px 14px;
+            padding: 6px 14px 10px;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+            -webkit-overflow-scrolling: touch;
         }
 
         .orion-sugerencias button {
-            padding: 5px 9px;
+            flex: 0 0 auto;
+            min-height: 40px;
+            padding: 7px 11px;
             border: 1px solid var(--borde);
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.04);
-            color: var(--texto-suave);
+            background: rgba(255, 255, 255, 0.05);
+            color: #c7d4ea;
             font-family: inherit;
-            font-size: 0.68rem;
+            font-size: 0.7rem;
+            white-space: nowrap;
             cursor: pointer;
         }
 
         .orion-sugerencias button:hover {
             color: var(--texto);
             border-color: rgba(140, 170, 220, 0.45);
+        }
+
+        .orion-sugerencias button:focus-visible {
+            outline: 2px solid #5eead4;
+            outline-offset: 2px;
         }
 
         .orion-error {
@@ -538,6 +565,7 @@
 
         .orion-error button {
             margin-top: 6px;
+            min-height: 40px;
             padding: 4px 10px;
             border: 1px solid rgba(255, 65, 54, 0.45);
             border-radius: 6px;
@@ -545,6 +573,11 @@
             color: #ffb3ae;
             font: inherit;
             cursor: pointer;
+        }
+
+        .orion-error button:focus-visible {
+            outline: 2px solid #ffb3ae;
+            outline-offset: 2px;
         }
 
         .orion-form {
@@ -557,20 +590,27 @@
         .orion-form input {
             flex: 1;
             min-width: 0;
+            min-height: 44px;
             padding: 9px 11px;
             border: 1px solid var(--borde);
             border-radius: 9px;
-            background: rgba(255, 255, 255, 0.05);
+            background: rgba(255, 255, 255, 0.06);
             color: var(--texto);
             font-family: inherit;
-            font-size: 0.82rem;
+            font-size: 0.86rem;
+        }
+
+        .orion-form input::placeholder {
+            color: #8fa0c0;
         }
 
         .orion-form input:focus-visible {
             outline: 2px solid #5eead4;
+            outline-offset: 2px;
         }
 
         .orion-form button {
+            min-height: 44px;
             padding: 9px 14px;
             border: 1px solid rgba(45, 212, 191, 0.45);
             border-radius: 9px;
@@ -580,6 +620,11 @@
             font-size: 0.8rem;
             font-weight: 700;
             cursor: pointer;
+        }
+
+        .orion-form button:focus-visible {
+            outline: 2px solid #5eead4;
+            outline-offset: 2px;
         }
 
         .orion-form button:disabled {
@@ -946,20 +991,24 @@
                 font-size: 0.68rem;
             }
 
-            /* ORION en móvil: hoja inferior, no panel lateral. */
+            /* ORION en móvil: hoja inferior (~72% de altura) sobre la barra. */
             .orion {
                 top: auto;
                 left: 0;
                 right: 0;
-                bottom: 0;
+                bottom: calc(var(--barra-alto) + env(safe-area-inset-bottom, 0px) + 8px);
                 width: 100%;
-                max-height: 82vh;
+                height: 72vh;
+                height: 72dvh;
+                max-height: 72vh;
                 border-radius: 18px 18px 0 0;
+                border-left: 0;
+                border-right: 0;
                 border-bottom: 0;
             }
 
             .orion-cabecera {
-                padding: 10px 14px 8px;
+                padding: 10px 10px 8px 14px;
             }
 
             .orion-mensajes {

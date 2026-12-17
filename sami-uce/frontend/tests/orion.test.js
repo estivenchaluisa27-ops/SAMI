@@ -12,6 +12,7 @@ import {
     MAX_TURNOS,
     SUGERENCIAS,
     construirPeticion,
+    esHashOrion,
     iniciarOrion,
     normalizarRespuesta,
     recortarHistorial,
@@ -127,6 +128,30 @@ function respuestaOk(datos) {
 
 function respuestaError(status, message) {
     return { ok: false, status, json: async () => ({ message }) };
+}
+
+function crearVentana(hash = "") {
+    const eventos = {};
+    const ventana = {
+        location: { hash, pathname: "/mapa-backend.html", search: "" },
+        history: {
+            llamadas: [],
+            replaceState(_estado, _titulo, url) {
+                this.llamadas.push(String(url));
+                const texto = String(url);
+                const corte = texto.indexOf("#");
+                ventana.location.hash = corte >= 0 ? texto.slice(corte) : "";
+            }
+        },
+        addEventListener(tipo, fn) {
+            (eventos[tipo] ??= []).push(fn);
+        },
+        cambiarHash(nuevo) {
+            ventana.location.hash = nuevo;
+            for (const fn of eventos.hashchange || []) fn({ type: "hashchange" });
+        }
+    };
+    return ventana;
 }
 
 test("urlChat y urlEstado no duplican la barra final", () => {
@@ -391,4 +416,124 @@ test("el panel del mapa incluye ayuda, aria-live y las tres sugerencias", () => 
     assert.match(html, /Sismo más fuerte de hoy en el mundo/);
     assert.match(html, /911/);
     assert.match(html, /IGEPN/);
+});
+
+test("#orion abre al cargar y en hashchange; cerrar quita el hash sin recargar", () => {
+    assert.equal(esHashOrion("#orion"), true);
+    assert.equal(esHashOrion("#otro"), false);
+    assert.equal(esHashOrion(""), false);
+
+    const doc = crearDocumento();
+    const ventana = crearVentana("#orion");
+    const api = iniciarOrion({ documento: doc, ventana, fetch: async () => respuestaOk({}) });
+
+    const panel = doc.getElementById("orion");
+    assert.equal(api.estado.abierto, true);
+    assert.equal(panel.hidden, false);
+    assert.equal(doc.getElementById("orion-entrada").enfocado, true);
+
+    doc.presionarEscape();
+
+    assert.equal(api.estado.abierto, false);
+    assert.equal(panel.hidden, true);
+    assert.equal(ventana.location.hash, "");
+    assert.equal(ventana.history.llamadas.at(-1), "/mapa-backend.html");
+    assert.equal(doc.getElementById("btn-orion").enfocado, true);
+
+    const doc2 = crearDocumento();
+    const ventana2 = crearVentana("");
+    const api2 = iniciarOrion({ documento: doc2, ventana: ventana2, fetch: async () => respuestaOk({}) });
+    assert.equal(api2.estado.abierto, false);
+
+    ventana2.cambiarHash("#orion");
+    assert.equal(api2.estado.abierto, true);
+    assert.equal(doc2.getElementById("orion").hidden, false);
+    assert.equal(doc2.getElementById("orion-entrada").enfocado, true);
+
+    ventana2.cambiarHash("");
+    assert.equal(api2.estado.abierto, false);
+    assert.equal(doc2.getElementById("orion").hidden, true);
+});
+
+test("el botón Orión del mapa alterna el panel sin navegar a otra página", () => {
+    const doc = crearDocumento();
+    const ventana = crearVentana("");
+    const api = iniciarOrion({ documento: doc, ventana, fetch: async () => respuestaOk({}) });
+    const boton = doc.getElementById("btn-orion");
+    const panel = doc.getElementById("orion");
+
+    boton.disparar("click");
+    assert.equal(api.estado.abierto, true);
+    assert.equal(panel.hidden, false);
+    assert.equal(boton.getAttribute("aria-expanded"), "true");
+    assert.equal(doc.getElementById("orion-entrada").enfocado, true);
+
+    boton.disparar("click");
+    assert.equal(api.estado.abierto, false);
+    assert.equal(panel.hidden, true);
+    assert.equal(boton.getAttribute("aria-expanded"), "false");
+    assert.equal(ventana.history.llamadas.length, 0);
+});
+
+test("el botón cerrar de ORION quita el hash sin recargar y devuelve el foco", () => {
+    const doc = crearDocumento();
+    const ventana = crearVentana("#orion");
+    const api = iniciarOrion({ documento: doc, ventana, fetch: async () => respuestaOk({}) });
+
+    doc.getElementById("orion-cerrar").disparar("click");
+
+    assert.equal(api.estado.abierto, false);
+    assert.equal(doc.getElementById("orion").hidden, true);
+    assert.equal(ventana.location.hash, "");
+    assert.equal(ventana.history.llamadas.at(-1), "/mapa-backend.html");
+    assert.equal(doc.getElementById("btn-orion").enfocado, true);
+});
+
+test("la entrada declara maxlength 500 y no envía mensajes que superen el límite", async () => {
+    const html = readFileSync(join(raiz, "mapa-backend.html"), "utf8");
+    assert.match(html, /id="orion-entrada"[^>]*maxlength="500"/);
+
+    const doc = crearDocumento();
+    const ventana = crearVentana("");
+    let llamadas = 0;
+    const api = iniciarOrion({
+        documento: doc,
+        ventana,
+        fetch: async () => {
+            llamadas++;
+            return respuestaOk({ respuesta: "no debería llamarse" });
+        }
+    });
+
+    api.abrir();
+    await api.enviar("x".repeat(500 + 1));
+
+    assert.equal(llamadas, 0);
+    assert.equal(doc.getElementById("orion-error").hidden, false);
+    assert.match(doc.getElementById("orion-error").textContent, /500/);
+});
+
+test("el panel ORION es fijo, accesible y adaptable a escritorio y móvil", () => {
+    const html = readFileSync(join(raiz, "mapa-backend.html"), "utf8");
+    const panel = html.match(/\.orion\s*\{[\s\S]*?\}/)[0];
+    const chips = html.match(/\.orion-sugerencias\s*\{[\s\S]*?\}/)[0];
+    const mensajes = html.match(/\.orion-mensajes\s*\{[\s\S]*?\}/)[0];
+    const movil = html.match(/@media \(max-width: 700px\), \(max-height: 520px\)\s*\{[\s\S]*?\.orion\s*\{[\s\S]*?\}/)[0];
+
+    assert.match(panel, /position:\s*fixed/);
+    assert.match(panel, /width:\s*min\(420px,\s*calc\(100vw - 24px\)\)/);
+    assert.match(panel, /bottom:\s*calc\(var\(--barra-elevacion\)/);
+    assert.match(panel, /z-index:\s*var\(--z-chat\)/);
+    assert.match(panel, /border-radius:\s*18px/);
+    assert.match(panel, /box-shadow:/);
+    assert.match(mensajes, /overflow-y:\s*auto/);
+    assert.match(chips, /flex-wrap:\s*nowrap/);
+    assert.match(chips, /overflow-x:\s*auto/);
+    assert.match(movil, /top:\s*auto/);
+    assert.match(movil, /height:\s*72vh/);
+    assert.match(movil, /max-height:\s*72vh/);
+    assert.match(movil, /var\(--barra-alto\)/);
+    assert.match(html, /\.orion-cerrar:focus-visible/);
+    assert.match(html, /\.orion-sugerencias button:focus-visible/);
+    assert.match(html, /\.orion-form button:focus-visible/);
 });

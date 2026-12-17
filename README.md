@@ -43,7 +43,7 @@ SAMI tiene varios contextos de backend —**Monitoreo Sísmico** (`sami-sismos`)
 - La publicación después de persistir está en [10 - Eventos de dominio](https://uce-sami.atlassian.net/wiki/external/NDI2YzUzZGU1MjlkNGIwNThiMTE1ZTRmMDg4YTFiZjc).
 - Documento local completo: [`docs/DDD-MODELO-DOMINIO.md`](docs/DDD-MODELO-DOMINIO.md).
 
-Verificación: `mvn -q test` pasa con **238 pruebas backend** —`sami-sismos` 40, `sami-usuarios` 34, `sami-familia-sos` 65, `sami-alertas` 42 y `sami-orion` 57— y `npm test` pasa con **41 pruebas en el frontend** (279 en total). El dominio se prueba con JUnit 5 puro: sin Spring, sin JPA y sin base de datos. Las pruebas de ORION usan puertos simulados y `MockRestServiceServer`: nunca llaman a la red real.
+Verificación: `mvn -q test` pasa con **263 pruebas backend** —`sami-sismos` 48, `sami-usuarios` 37, `sami-familia-sos` 65, `sami-alertas` 42 y `sami-orion` 71— y `npm test` pasa con **66 pruebas en el frontend** (329 en total). El dominio se prueba con JUnit 5 puro: sin Spring, sin JPA y sin base de datos. Las pruebas de ORION usan puertos simulados y `MockRestServiceServer`: nunca llaman a la red real.
 
 - Repo: https://github.com/estivenchaluisa27-ops/SAMI
 - Project Scrum: https://github.com/users/estivenchaluisa27-ops/projects/1
@@ -106,11 +106,13 @@ Ver issues fundacionales: #1 roles, #2 flujo ramas, #3 backlog Sprint 1, #4 cere
 - Este proyecto **se desarrolló con asistencia de inteligencia artificial** (agente de programación) para modelado DDD, refactor a arquitectura hexagonal, redacción de pruebas, documentación y sincronización de Confluence/Figma. **Todo el código es revisado por el equipo** y entra a `main` por Pull Request con revisión; nada se publica sin verificación humana.
 - **Los datos sísmicos NO son generados por IA.** Provienen de una **fuente verificable** (USGS) con referencia oficial **IGEPN**; los avisos son *preliminares*. SAMI no inventa eventos (RN-05) ni los modifica salvo corrección de la fuente (RN-06).
 - El **riesgo de réplicas** es una **heurística orientativa**, **no** un modelo de IA ni una probabilidad, y **no** es pronóstico ni alerta oficial (RN-10, RN-12; nota RN-10 en Confluence 06).
-- **ORION** ya está implementado en `sami-orion` como asistente de consulta. Responde primero con datos verificables de USGS (modo *Datos en vivo*) y solo usa un proveedor externo de IA cuando hay clave configurada (modo *IA*). No predice sismos, no inventa eventos y no guarda conversaciones. Si el proveedor falla, responde con datos. La autoridad oficial sigue siendo el **IGEPN**; SAMI no emite alertas oficiales.
+- **ORION** ya está implementado en `sami-orion` como asistente de consulta. Responde primero con datos verificables de USGS (modo *Datos en vivo*) y solo usa un proveedor externo de IA cuando hay clave configurada (modo *IA*). No predice sismos, no inventa eventos y no guarda conversaciones. Si el proveedor falla, responde con datos. La autoridad oficial sigue siendo el **IGEPN**; SAMI no emite avisos oficiales.
 
 ## ORION: asistente con IA gratuita
 
 `GET /api/orion/estado` y `POST /api/orion/chat` en el puerto **8085**. El servidor no guarda mensajes: el navegador conserva como máximo **6 turnos** de contexto y los reenvía. Cada mensaje admite **1–500 caracteres**; el límite es **20 peticiones por minuto por IP**. Los datos sísmicos vienen de `sami-sismos` (USGS, dato preliminar) y se envían a la IA dentro de un bloque `<DATOS>`; nunca se envían datos personales ni ubicaciones.
+
+Para explicar cómo funciona SAMI, ORION recupera hasta 3 fragmentos de una base de conocimiento local en Markdown (`sami-orion/src/main/resources/conocimiento/ayuda-sami.md` y `emergencias-pendiente.md`) por puntuación de palabras clave en Java puro, y los envía en el bloque `<CONOCIMIENTO>` junto con el título, la fuente, la URL y la versión. El prompt exige citar el título y la fuente del fragmento consultado. Si no hay datos ni conocimiento relevante, responde exactamente: «No tengo información verificada sobre eso.». En el mapa, el chat es un panel fijo (`#orion`) que se abre al pulsar **Orión** en la barra inferior o al entrar con `mapa-backend.html#orion`; el mapa y Noticias comparten la barra inferior (`assets/js/navbar.js` y `assets/css/navbar.css`).
 
 Sin `SAMI_ORION_API_KEY`, ORION funciona en **modo datos**. La clave se configura solo en la sesión local y **nunca** se escribe en el repositorio, el código, las pruebas ni los logs:
 
